@@ -1,0 +1,77 @@
+normal ok
+  verts 1,2,3,-4.5,0.125,10000000000
+  projected 3.331372560151079,-1.0882352650715545,0.47142859988227725,1.5714286308714498 (4)
+  uvts 0,0,0.19607843045590703,0,0,1.4285714527200086e-10 (6)
+short ok
+  verts 1,2,3,4,5,6
+  projected 3.331372560151079,-1.0882352650715545,2.6418079389911373,-0.49152539142370116 (4)
+  uvts 7,8,0.19607843045590703,0,0,0.11299434997807964 (6)
+long ok
+  verts 1,2,3
+  projected 3.331372560151079,-1.0882352650715545,9,9,9 (5)
+  uvts 7,7,0.19607843045590703,7,7 (5)
+verts7 ok
+  verts 1,2,3,4,5,6,7
+  projected 3.331372560151079,-1.0882352650715545,2.6418079389911373,-0.49152539142370116 (4)
+  uvts 0,0,0.19607843045590703,0,0,0.11299434997807964,0 (7)
+verts4 ok
+  verts 1,2,3,4
+  projected 3.331372560151079,-1.0882352650715545 (2)
+  uvts 0,0,0.19607843045590703,0 (4)
+verts2 ok
+  verts 1,2
+  projected 0 (1)
+  uvts 0,0 (2)
+nan ok
+  verts NaN,Infinity,0
+  projected NaN,NaN (2)
+  uvts 0,0,NaN (3)
+w0 ok
+  verts 1,2,0,0,0,0,-3,4,0,1,1,0
+  projected Infinity,Infinity,NaN,NaN,-Infinity,Infinity,Infinity,Infinity (8)
+  uvts 0,0,Infinity,0,0,Infinity,0,0,Infinity,0,0,Infinity (12)
+fixedEnough ok
+  verts 1,2,3
+  projected 3.331372560151079,-1.0882352650715545 (2)
+  uvts 0,0,0.19607843045590703 (3)
+fixedProjectedShort 1126 RangeError: Error #1126: Cannot change the length of a fixed Vector.
+  verts 1,2,3
+  projected 0 (1)
+  uvts 0,0,0 (3)
+fixedUvtsShort 1126 RangeError: Error #1126: Cannot change the length of a fixed Vector.
+  verts 1,2,3
+  projected  (0)
+  uvts 0 (1)
+fixedVerts4 1126 RangeError: Error #1126: Cannot change the length of a fixed Vector.
+  verts 1,2,3,4
+  projected 5,6 (2)
+  uvts 0,0,0,0 (4)
+nullM 1009 TypeError: Error #1009: Cannot access a property or method of a null object reference.
+  verts 1,2,3
+  projected  (0)
+  uvts  (0)
+nullVerts 1009 TypeError: Error #1009: Cannot access a property or method of a null object reference.
+  verts null
+  projected  (0)
+  uvts  (0)
+nullProjected 1009 TypeError: Error #1009: Cannot access a property or method of a null object reference.
+  verts 1,2,3
+  projected null (-1)
+  uvts 0,0,0 (3)
+nullUvts 1009 TypeError: Error #1009: Cannot access a property or method of a null object reference.
+  verts 1,2,3
+  projected  (0)
+  uvts null (-1)
+aliasVertsUvts ok
+  verts 1,2,0.19607843045590703,4,5,0.11299434997807964
+  projected 3.331372560151079,-1.0882352650715545,2.6418079389911373,-0.49152539142370116 (4)
+  uvts 1,2,0.19607843045590703,4,5,0.11299434997807964 (6)
+aliasVertsProjected ok
+  verts 3.331372560151079,-1.0882352650715545,2.6418079389911373,-0.49152539142370116,5,6
+  projected 3.331372560151079,-1.0882352650715545,2.6418079389911373,-0.49152539142370116,5,6 (6)
+  uvts 0,0,0.19607843045590703,0,0,0.11299434997807964 (6)
+aliasOutputs ok
+  verts 1,2,3,4,5,6
+  projected 3.331372560151079,-1.0882352650715545,2.6418079389911373,-0.49152539142370116,0,0.11299434997807964 (6)
+  uvts 3.331372560151079,-1.0882352650715545,2.6418079389911373,-0.49152539142370116,0,0.11299434997807964 (6)
+COMPLETE
