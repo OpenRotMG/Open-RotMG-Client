@@ -5,7 +5,7 @@
   "rustVersion": "1.99.0",
   "wasmBindgenVersion": "0.2.127",
   "buildDate": "2026-12-11T00:00:00.000Z",
-  "bundleSha256": "",
+  "bundleSha256": "05698ba0a909d54ce6d7d4d1f50bc0000a90e812dd2b2277a93db6f137905050",
   "patches": [
     "0001-alpha-mask.patch",
     "0002-disposed-bitmap-fill.patch",
