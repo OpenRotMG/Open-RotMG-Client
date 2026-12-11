@@ -1,0 +1,153 @@
+diff --git a/core/src/avm2/globals/flash/geom.rs b/core/src/avm2/globals/flash/geom.rs
+index 61f1613e..01409af2 100644
+--- a/core/src/avm2/globals/flash/geom.rs
++++ b/core/src/avm2/globals/flash/geom.rs
+@@ -3,3 +3,4 @@
+ pub mod matrix_3d;
+ pub mod perspective_projection;
+ pub mod transform;
++pub mod utils_3d;
+diff --git a/core/src/avm2/globals/flash/geom/Utils3D.as b/core/src/avm2/globals/flash/geom/Utils3D.as
+index 5dda4156..9ece59e8 100644
+--- a/core/src/avm2/globals/flash/geom/Utils3D.as
++++ b/core/src/avm2/globals/flash/geom/Utils3D.as
+@@ -10,46 +10,11 @@ package flash.geom {
+             return projected;
+         }
+ 
+-        // Based on https://github.com/openfl/openfl/blob/971a4c9e43b5472fd84d73920a2b7c1b3d8d9257/src/openfl/geom/Utils3D.hx
+-        public static function projectVectors(
++        public static native function projectVectors(
+             m:Matrix3D,
+             verts:Vector.<Number>,
+             projectedVerts:Vector.<Number>,
+             uvts:Vector.<Number>
+-        ):void {
+-            var n = m.rawData;
+-            var x, y, z, w;
+-            var x1, y1, z1, w1;
+-
+-            var i = 0;
+-            var j = 0;
+-
+-            if (uvts.length < verts.length) {
+-                uvts.length = verts.length;
+-            }
+-
+-            if (projectedVerts.length < (verts.length / 3) * 2) {
+-                projectedVerts.length = (verts.length / 3) * 2;
+-            }
+-
+-            while (i + 2 < verts.length) {
+-                x = verts[i];
+-                y = verts[i + 1];
+-                z = verts[i + 2];
+-                w = 1;
+-
+-                x1 = x * n[0] + y * n[4] + z * n[8] + w * n[12];
+-                y1 = x * n[1] + y * n[5] + z * n[9] + w * n[13];
+-                w1 = x * n[3] + y * n[7] + z * n[11] + w * n[15];
+-
+-                projectedVerts[j] = x1 / w1;
+-                projectedVerts[j + 1] = y1 / w1;
+-
+-                uvts[i + 2] = 1 / w1;
+-
+-                i += 3;
+-                j += 2;
+-            }
+-        }
++        ):void;
+     }
+ }
+diff --git a/core/src/avm2/globals/flash/geom/utils_3d.rs b/core/src/avm2/globals/flash/geom/utils_3d.rs
+new file mode 100644
+index 00000000..31cc1c20
+--- /dev/null
++++ b/core/src/avm2/globals/flash/geom/utils_3d.rs
+@@ -0,0 +1,85 @@
++//! `flash.geom.Utils3D` native methods
++
++use crate::avm2::error::make_null_or_undefined_error;
++use crate::avm2::function::FunctionArgs;
++use crate::avm2::object::VectorObject;
++use crate::avm2::parameters::ParametersExt;
++use crate::avm2::{Activation, Error, Object, Value};
++
++fn non_null<'gc>(
++    activation: &mut Activation<'_, 'gc>,
++    object: Option<Object<'gc>>,
++) -> Result<Object<'gc>, Error<'gc>> {
++    object.ok_or_else(|| make_null_or_undefined_error(activation, Value::Null, None))
++}
++
++fn vector<'gc>(
++    activation: &mut Activation<'_, 'gc>,
++    args: &FunctionArgs<'_, 'gc>,
++    index: usize,
++) -> Result<VectorObject<'gc>, Error<'gc>> {
++    Ok(non_null(activation, args.try_get_object(index))?
++        .as_vector_object()
++        .unwrap())
++}
++
++/// Implements `Utils3D.projectVectors`, matching the previous AS3 implementation's
++/// order of null checks, length extensions and writes (the arguments may alias).
++pub fn project_vectors<'gc>(
++    activation: &mut Activation<'_, 'gc>,
++    _this: Value<'gc>,
++    args: FunctionArgs<'_, 'gc>,
++) -> Result<Value<'gc>, Error<'gc>> {
++    let m = non_null(activation, args.try_get_object(0))?;
++    let n = m
++        .as_matrix3d_object()
++        .unwrap()
++        .matrix_ref()
++        .raw_data
++        .map(f64::from);
++    let uvts = vector(activation, &args, 3)?;
++    let verts = vector(activation, &args, 1)?;
++    let verts_length = verts.storage().length();
++    if uvts.storage().length() < verts_length {
++        uvts.storage_mut(activation.gc())
++            .resize(verts_length, activation)?;
++    }
++
++    let projected_verts = vector(activation, &args, 2)?;
++    // The AS3 compared against a fractional Number and assigned it to the uint `length`.
++    let projected_length = (verts_length as f64 / 3.0) * 2.0;
++    if (projected_verts.storage().length() as f64) < projected_length {
++        projected_verts
++            .storage_mut(activation.gc())
++            .resize(projected_length as usize, activation)?;
++    }
++
++    let mut i = 0;
++    let mut j = 0;
++    while i + 2 < verts.storage().length() {
++        let (x, y, z) = {
++            let storage = verts.storage();
++            (
++                storage.get(i, activation)?.as_f64(),
++                storage.get(i + 1, activation)?.as_f64(),
++                storage.get(i + 2, activation)?.as_f64(),
++            )
++        };
++
++        let x1 = x * n[0] + y * n[4] + z * n[8] + n[12];
++        let y1 = x * n[1] + y * n[5] + z * n[9] + n[13];
++        let w1 = x * n[3] + y * n[7] + z * n[11] + n[15];
++
++        let mut projected = projected_verts.storage_mut(activation.gc());
++        projected.set(j, (x1 / w1).into(), activation)?;
++        projected.set(j + 1, (y1 / w1).into(), activation)?;
++        drop(projected);
++        uvts.storage_mut(activation.gc())
++            .set(i + 2, (1.0 / w1).into(), activation)?;
++
++        i += 3;
++        j += 2;
++    }
++
++    Ok(Value::Undefined)
++}
