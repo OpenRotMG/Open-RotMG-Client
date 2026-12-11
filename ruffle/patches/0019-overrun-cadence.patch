@@ -1,0 +1,64 @@
+diff --git a/core/src/player.rs b/core/src/player.rs
+index c8fb1f2..416cdea 100644
+--- a/core/src/player.rs
++++ b/core/src/player.rs
+@@ -589,10 +589,9 @@ impl Player {
+         // so timer callbacks won't get cancelled/delayed.
+         self.time_offset = 0;
+ 
+-        // Sanity: If we had too many frames to tick, just reset the accumulator
+-        // to prevent running at turbo speed.
++        // Keep one overdue frame due without catch-up bursts; zeroing it idled a full frame after every overrun.
+         if self.frame_accumulator >= frame_duration {
+-            self.frame_accumulator = FloatDuration::ZERO;
++            self.frame_accumulator = frame_duration;
+         }
+ 
+         // Adjust playback speed for next frame to stay in sync with timeline audio tracks ("stream" sounds).
+@@ -3328,3 +3327,46 @@ pub enum PlayerMode {
+     /// Represents the debug version of Flash Player, i.e. flashplayerdebugger.
+     Debug,
+ }
++
++#[cfg(test)]
++mod overrun_cadence_tests {
++    use super::*;
++
++    fn player() -> Arc<Mutex<Player>> {
++        PlayerBuilder::new()
++            .with_movie(SwfMovie::empty(10, None))
++            .with_frame_rate(Some(60.0))
++            .with_autoplay(true)
++            .build()
++    }
++
++    /// Ticks with a 20 ms recent frame cost, which limits each tick to one frame, and returns the frames run.
++    fn loaded_tick(player: &mut Player, dt: FloatDuration) -> usize {
++        player.recent_run_frame_timings = VecDeque::from([20.0]);
++        player.tick(dt);
++        player.recent_run_frame_timings.len() - 1
++    }
++
++    #[test]
++    fn overrun_frame_runs_next_without_idle_or_burst() {
++        let player = player();
++        let mut player = player.lock().unwrap();
++        for dt in [40.0, 40.0, 100.0] {
++            assert_eq!(loaded_tick(&mut player, FloatDuration::from_millis(dt)), 1);
++            assert_eq!(player.time_til_next_frame(), Duration::ZERO);
++        }
++    }
++
++    #[test]
++    fn under_budget_cadence_stays_one_frame_duration() {
++        let player = player();
++        let mut player = player.lock().unwrap();
++        let frame_duration = player.frame_duration();
++        for _ in 0..3 {
++            assert_eq!(loaded_tick(&mut player, frame_duration), 1);
++            assert_eq!(player.time_til_next_frame(), frame_duration.to_std());
++        }
++        assert_eq!(loaded_tick(&mut player, FloatDuration::from_millis(10.0)), 0);
++        assert!(player.time_til_next_frame() < frame_duration.to_std());
++    }
++}
