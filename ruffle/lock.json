@@ -1,11 +1,11 @@
 {
-  "version": "0.7.1-openrotmg.20",
+  "version": "0.7.1-openrotmg.20-prof",
   "sourceCommit": "89a7049965f3090e706265670df309a5128233ac",
   "sourceSha256": "246d02cc1211e4f2cfae8b34e672f49679738eaffd5a72999f4828d925668d9a",
   "rustVersion": "1.99.0",
   "wasmBindgenVersion": "0.2.127",
   "buildDate": "2026-12-11T00:00:00.000Z",
-  "bundleSha256": "6adab8947ad0cd1f669c9bce5a13cce8b825899efc6764ce945fa68bc8e11c0d",
+  "bundleSha256": "",
   "patches": [
     "0001-alpha-mask.patch",
     "0002-disposed-bitmap-fill.patch",
@@ -26,6 +26,7 @@
     "0017-heap-reserve.patch",
     "0018-focus-cache-invalidation.patch",
     "0019-overrun-cadence.patch",
-    "0020-native-project-vectors.patch"
+    "0020-native-project-vectors.patch",
+    "9999-dev-avm2-method-profile.patch"
   ]
 }

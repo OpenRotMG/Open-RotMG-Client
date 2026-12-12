@@ -1,0 +1,124 @@
+diff --git a/core/src/avm2/function.rs b/core/src/avm2/function.rs
+index 8e1e0e13..5d2cd54c 100644
+--- a/core/src/avm2/function.rs
++++ b/core/src/avm2/function.rs
+@@ -240,6 +240,21 @@ pub fn exec<'gc>(
+     user_arguments: FunctionArgs<'_, 'gc>,
+     activation: &mut Activation<'_, 'gc>,
+     callee: Option<FunctionObject<'gc>>,
++) -> Result<Value<'gc>, Error<'gc>> {
++    method_profile::enter(method);
++    let ret = exec_unprofiled(method, scope, receiver, bound_superclass, user_arguments, activation, callee);
++    method_profile::exit();
++    ret
++}
++
++fn exec_unprofiled<'gc>(
++    method: Method<'gc>,
++    scope: ScopeChain<'gc>,
++    receiver: Value<'gc>,
++    bound_superclass: Option<ClassObject<'gc>>,
++    user_arguments: FunctionArgs<'_, 'gc>,
++    activation: &mut Activation<'_, 'gc>,
++    callee: Option<FunctionObject<'gc>>,
+ ) -> Result<Value<'gc>, Error<'gc>> {
+     let mc = activation.gc();
+ 
+@@ -447,3 +462,80 @@ pub fn display_function<'gc>(output: &mut WString, method: Method<'gc>) {
+ 
+     output.push_utf8("()");
+ }
++
++// Temporary AS3 per-method profiler (not for shipping): self/inclusive time and calls, dumped every 5 s.
++mod method_profile {
++    use super::{Method, WString, display_function};
++    use std::cell::RefCell;
++    use std::collections::HashMap;
++    use web_time::Instant;
++
++    #[derive(Default)]
++    struct Stat {
++        name: String,
++        calls: u64,
++        self_ns: u64,
++        incl_ns: u64,
++        active: u32,
++    }
++
++    #[derive(Default)]
++    struct Profile {
++        stats: HashMap<usize, Stat>,
++        stack: Vec<(usize, Instant, u64)>,
++        since: Option<Instant>,
++    }
++
++    thread_local! { static PROFILE: RefCell<Profile> = RefCell::default(); }
++
++    pub fn enter(method: Method<'_>) {
++        let key = method.profile_key();
++        PROFILE.with_borrow_mut(|p| {
++            let stat = p.stats.entry(key).or_default();
++            if stat.name.is_empty() {
++                let mut name = WString::new();
++                display_function(&mut name, method);
++                stat.name = name.to_utf8_lossy().into_owned();
++            }
++            stat.calls += 1;
++            stat.active += 1;
++            p.stack.push((key, Instant::now(), 0));
++        });
++    }
++
++    pub fn exit() {
++        PROFILE.with_borrow_mut(|p| {
++            let (key, start, child_ns) = p.stack.pop().expect("method_profile exit without enter");
++            let elapsed = start.elapsed().as_nanos() as u64;
++            let stat = p.stats.get_mut(&key).expect("method_profile stat");
++            stat.active -= 1;
++            stat.self_ns += elapsed.saturating_sub(child_ns);
++            // Recursive frames would double-count inclusive time; only the outermost one counts.
++            if stat.active == 0 {
++                stat.incl_ns += elapsed;
++            }
++            if let Some(parent) = p.stack.last_mut() {
++                parent.2 += elapsed;
++            } else {
++                let since = *p.since.get_or_insert_with(Instant::now);
++                let window = since.elapsed();
++                if window.as_secs() >= 5 {
++                    let mut rows: Vec<&Stat> = p.stats.values().filter(|s| s.calls > 0).collect();
++                    rows.sort_by(|a, b| b.self_ns.cmp(&a.self_ns));
++                    let mut out = format!("AVM2_METHOD_PROFILE window_ms={} methods={}\n", window.as_millis(), rows.len());
++                    out.push_str("self_ms\tincl_ms\tcalls\tmethod\n");
++                    for s in rows.iter().take(60) {
++                        out.push_str(&format!("{:.2}\t{:.2}\t{}\t{}\n", s.self_ns as f64 / 1e6, s.incl_ns as f64 / 1e6, s.calls, s.name));
++                    }
++                    tracing::warn!("{out}");
++                    for s in p.stats.values_mut() {
++                        s.calls = 0;
++                        s.self_ns = 0;
++                        s.incl_ns = 0;
++                    }
++                    p.since = Some(Instant::now());
++                }
++            }
++        });
++    }
++}
+diff --git a/core/src/avm2/method.rs b/core/src/avm2/method.rs
+index 4363024d..e92c5d0b 100644
+--- a/core/src/avm2/method.rs
++++ b/core/src/avm2/method.rs
+@@ -142,6 +142,12 @@ struct MethodData<'gc> {
+     is_unchecked: bool,
+ }
+ 
++impl Method<'_> {
++    pub fn profile_key(self) -> usize {
++        Gc::as_ptr(self.0) as usize
++    }
++}
++
+ impl PartialEq for Method<'_> {
+     fn eq(&self, other: &Self) -> bool {
+         Gc::ptr_eq(self.0, other.0)
