@@ -1,5 +1,6 @@
 import functools
 import os
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -33,7 +34,7 @@ class EasyClientTest(unittest.TestCase):
         self.assertNotIn(b'AssembleeGameClientOptions', movie)
 
     @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
-    def test_outlines_option_gates_the_texture_glow_pass(self):
+    def test_outline_and_glow_options_each_gate_their_own_apply_filter(self):
         abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
         with tempfile.TemporaryDirectory() as directory:
             (Path(directory) / 'game.abc').write_bytes(abc[abc.index(0, 4) + 1:])
@@ -41,5 +42,10 @@ class EasyClientTest(unittest.TestCase):
             redrawer = (Path(directory) / 'game/com/company/assembleegameclient/util/TextureRedrawer.class.asasm').read_text()
             options = (Path(directory) / 'game/_-0CP/Options.class.asasm').read_text()
         glow = redrawer[redrawer.index('"outlineGlow") flag'):]
-        self.assertIn('"easyOutlines")\n     iftrue', glow[:glow.index('pushfalse')])
+        glow = glow[:glow.index(' end ; trait')]
+        for option, filter_ in [('easyOutlines', 'OUTLINE_FILTER'), ('easyGlow', 'GLOW_FILTER')]:
+            gate = rf'"{option}"\)\n +iffalse +(L\d+)\n(?:(?!"easy).)*?"{filter_}"\)\n +callpropvoid +{re.escape(easy.q("applyFilter"))}, 4\n+\1:'
+            self.assertRegex(glow, re.compile(gate, re.S))
+        self.assertEqual(glow.count('"applyFilter"), 4'), 2)
         self.assertIn('pushstring          "Outlines"', options)
+        self.assertIn('pushstring          "Glow"', options)

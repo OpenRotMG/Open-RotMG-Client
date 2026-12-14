@@ -106,7 +106,8 @@ def transform(root):
         edit(parameters, defaults, f'pushstring          "{name}"\n     pushbyte            7', f'pushstring          "{name}"\n     pushbyte            0')
     default = lambda name, value: f'getlocal0\npushstring "{name}"\n{value}\ncallpropvoid {private("_-iw", PARAMETERS + ":Parameters/class#0")}, 2\n'
     prefix(parameters, defaults, default('easyZoom', 'pushshort 150') + default('easyOthers', 'pushbyte 100')
-           + default('easyAllyShots', 'pushtrue') + default('easyOutlines', 'pushtrue') + default('easyParticles', 'pushtrue'))
+           + default('easyAllyShots', 'pushtrue') + default('easyOutlines', 'pushtrue')
+           + default('easyGlow', 'pushtrue') + default('easyParticles', 'pushtrue'))
     edit(parameters, ' cinit\n', '"[/tutorial]: enter the tutorial\\n"',
          '"[/tutorial]: enter the tutorial\\n[/vault]: go to your vault\\n[/realm]: go to the most populated realm\\n"')
 
@@ -153,8 +154,11 @@ def transform(root):
         done:
         returnvoid''', locals_=4)
 
-    # The outline GlowFilter pass dominates combat redraws; Off keeps the plain resized sprite.
-    prefix(redrawer, method('outlineGlow'), f'{DATA}\ngetproperty {q("easyOutlines")}\niftrue glow\ngetlocal1\ncallproperty {q("clone")}, 0\nreturnvalue\nglow:')
+    # The GlowFilter passes dominate combat redraws; each Off option jumps over its own applyFilter.
+    for option, start, filter_ in [('easyOutlines', 'L88:\n     iftrue              L124\n', 'OUTLINE_FILTER'), ('easyGlow', 'L116:\n', 'GLOW_FILTER')]:
+        edit(redrawer, method('outlineGlow'), start, start + instructions(f'{DATA}\ngetproperty {q(option)}\niffalse {option}Off'))
+        apply = f'"{filter_}")\n     callpropvoid        {q("applyFilter")}, 4\n'
+        edit(redrawer, method('outlineGlow'), apply, apply + instructions(f'{option}Off:'))
 
     # Every object shares one Graphics, so per-player opacity uses faded copies of its textures.
     static_slot(objects, 'easyFades', q('Dictionary', 'flash.utils'), 100)
@@ -419,7 +423,9 @@ def transform(root):
                             ['100%', '75%', '50%', '25%', '10%', '0%'], [f'pushbyte {v}\n' for v in [100, 75, 50, 25, 10, 0]])
                    + choice('easyAllyShots', 'Ally Projectiles', 'Show projectiles fired by other players',
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
-                   + choice('easyOutlines', 'Outlines', 'Glow outlines around sprites (Off is faster)',
+                   + choice('easyOutlines', 'Outlines', 'Black 1-pixel sprite outline',
+                            ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
+                   + choice('easyGlow', 'Glow', 'Soft glow around sprites (Off is faster)',
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                    + choice('easyParticles', 'Hit Particles', 'Hit and death particle bursts (Off is faster)',
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n']))
