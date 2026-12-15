@@ -78,6 +78,9 @@ class EasyClientTest(unittest.TestCase):
         self.assertNotIn('"attemptUse"), 0', use[:use.index(' end ; trait')])
         draw = objects[objects.index('"draw") flag OVERRIDE'):]
         self.assertIn('"easyHealthBar"), 1', draw[:draw.index(' end ; trait')])
+        bar = objects[objects.index('trait method QName(PackageNamespace(""), "easyHealthBar")'):]
+        # Invisible Size-0 helpers (e.g. Abyss LavaTrigger) carry HP but must not get bars.
+        self.assertIn('"size_")', bar[:bar.index(' end ; trait')])
         for option, title in [('easyBarsSelf', 'My Health Bar'), ('easyBarsPlayers', 'Player Health Bars'), ('easyBarsEnemies', 'Enemy Health Bars')]:
             self.assertIn(f'"{option}")', objects)
             self.assertIn(f'pushstring          "{title}"', options)
