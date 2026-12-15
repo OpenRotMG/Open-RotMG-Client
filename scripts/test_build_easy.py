@@ -49,3 +49,22 @@ class EasyClientTest(unittest.TestCase):
         self.assertEqual(glow.count('"applyFilter"), 4'), 2)
         self.assertIn('pushstring          "Outlines"', options)
         self.assertIn('pushstring          "Glow"', options)
+
+    @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
+    def test_inventory_hotkeys_equip_and_health_bar_options_draw_bars(self):
+        abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / 'game.abc').write_bytes(abc[abc.index(0, 4) + 1:])
+            subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
+            ui = Path(directory) / 'game/com/company/assembleegameclient/ui'
+            inventory = (ui / 'Inventory.class.asasm').read_text()
+            objects = (Path(directory) / 'game/com/company/assembleegameclient/objects/GameObject.class.asasm').read_text()
+            options = (Path(directory) / 'game/_-0CP/Options.class.asasm').read_text()
+        use = inventory[inventory.index('"useItem")'):]
+        self.assertIn('"_-Vq"), 0', use[:use.index(' end ; trait')])
+        self.assertNotIn('"attemptUse"), 0', use[:use.index(' end ; trait')])
+        draw = objects[objects.index('"draw") flag OVERRIDE'):]
+        self.assertIn('"easyHealthBar"), 1', draw[:draw.index(' end ; trait')])
+        for option, title in [('easyBarsSelf', 'My Health Bar'), ('easyBarsPlayers', 'Player Health Bars'), ('easyBarsEnemies', 'Enemy Health Bars')]:
+            self.assertIn(f'"{option}")', objects)
+            self.assertIn(f'pushstring          "{title}"', options)
