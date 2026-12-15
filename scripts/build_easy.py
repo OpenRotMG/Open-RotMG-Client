@@ -48,11 +48,11 @@ def method(name, ns=q):
     return f'trait method {ns(name)}'
 
 
-def static_slot(path, name, type_, slot):
+def static_slot(path, name, type_):
     text = path.read_text()
     if text.count('\nend ; class') != 1:
         raise RuntimeError(f'Expected one class in {path}')
-    path.write_text(text.replace('\nend ; class', f'\n trait slot {q(name)} slotid {slot} type {type_} end\nend ; class'))
+    path.write_text(text.replace('\nend ; class', f'\n trait slot {q(name)} type {type_} end\nend ; class'))
 
 
 def slot(path, name, type_, value):
@@ -164,8 +164,8 @@ def transform(root):
         edit(redrawer, method('outlineGlow'), apply, apply + instructions(f'{option}Off:'))
 
     # Every object shares one Graphics, so per-player opacity uses faded copies of its textures.
-    static_slot(objects, 'easyFades', q('Dictionary', 'flash.utils'), 100)
-    static_slot(objects, 'easyFadeAlpha', q('Number'), 101)
+    static_slot(objects, 'easyFades', q('Dictionary', 'flash.utils'))
+    static_slot(objects, 'easyFadeAlpha', q('Number'))
     add_method(objects, 'easyAlpha', [], f'''getlocal0
     pushscope
     getlocal0

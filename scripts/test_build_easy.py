@@ -34,6 +34,19 @@ class EasyClientTest(unittest.TestCase):
         self.assertNotIn(b'AssembleeGameClientOptions', movie)
 
     @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
+    def test_trait_slot_ids_stay_within_trait_counts_for_adobe_flash(self):
+        # Adobe Flash rejects the whole ABC (#1107) for a slotid beyond its trait list; Ruffle accepts it.
+        abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / 'game.abc').write_bytes(abc[abc.index(0, 4) + 1:])
+            subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
+            for path in Path(directory).rglob('*.class.asasm'):
+                for indent in ['', ' ']:
+                    traits = re.findall(rf'(?m)^ {indent}trait .*', path.read_text())
+                    ids = [int(i) for t in traits for i in re.findall(r' slotid (\d+)', t)]
+                    self.assertLessEqual(max(ids, default=0), len(traits), path.name)
+
+    @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
     def test_outline_and_glow_options_each_gate_their_own_apply_filter(self):
         abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
         with tempfile.TemporaryDirectory() as directory:
