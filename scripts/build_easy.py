@@ -496,6 +496,78 @@ def transform(root):
     prefix(game, method('onAddedToStage'), listen('addEventListener'))
     prefix(game, method('onRemovedFromStage'), listen('removeEventListener'))
 
+    # Up/Down in the chat input recall this session's last 20 sent lines; the static list survives map changes.
+    box, field = q('_-4D', UI), private('_-bn', UI + ':_-4D#0')
+    static_slot(chat, 'easyHistory', q('Array'))
+    static_slot(chat, 'easyHistoryIndex', q('int'))
+    prefix(chat, ' cinit\n', f'getlocal0\nnewarray 0\nsetproperty {q("easyHistory")}')
+    prefix(chat, method('_-0CX', lambda n: private(n, UI + ':_-4D#0')),
+           f'getlex {box}\ngetlex {box}\ngetproperty {q("easyHistory")}\ngetproperty {q("length")}\nsetproperty {q("easyHistoryIndex")}')
+    prefix(chat, method('_-0-e', lambda n: private(n, UI + ':_-4D#0')), f'getlocal0\ngetlocal1\ncallpropvoid {q("easyHistoryKey")}, 1')
+    sent = f'      callpropvoid        {q("_-Ck")}, 1\n'
+    edit(chat, method('_-0-e', lambda n: private(n, UI + ':_-4D#0')), sent,
+         instructions(f'dup\ngetlocal0\nswap\ncallpropvoid {q("easyRecord")}, 1') + sent)
+    add_method(chat, 'easyRecord', [q('String')], f'''getlocal0
+    pushscope
+    getlex {box}
+    getlex {box}
+    getproperty {q('easyHistory')}
+    getlocal1
+    callproperty {q('concat')}, 1
+    pushbyte -20
+    callproperty {q('slice')}, 1
+    setproperty {q('easyHistory')}
+    returnvoid''')
+    add_method(chat, 'easyHistoryKey', [q('KeyboardEvent', 'flash.events')], f'''getlocal0
+    pushscope
+    getlex {box}
+    getproperty {q('easyHistoryIndex')}
+    setlocal2
+    getlocal1
+    getproperty {q('keyCode')}
+    pushbyte 38
+    ifne down
+    getlocal2
+    pushbyte 0
+    ifle done
+    declocal_i 2
+    jump show
+    down:
+    getlocal1
+    getproperty {q('keyCode')}
+    pushbyte 40
+    ifne done
+    getlocal2
+    getlex {box}
+    getproperty {q('easyHistory')}
+    getproperty {q('length')}
+    ifge done
+    inclocal_i 2
+    show:
+    getlex {box}
+    getlocal2
+    setproperty {q('easyHistoryIndex')}
+    getlocal0
+    getproperty {field}
+    getlex {box}
+    getproperty {q('easyHistory')}
+    getlocal2
+    getproperty {INDEX}
+    dup
+    iftrue line
+    pop
+    pushstring ""
+    line:
+    setproperty {q('text')}
+    getlocal0
+    getproperty {field}
+    dup
+    getproperty {q('length')}
+    dup
+    callpropvoid {q('setSelection')}, 2
+    done:
+    returnvoid''', locals_=3)
+
     # The server enables Easy-only chat shortcuts from this self-declared Hello platform.
     send = f'getproperty         {q("_-08")}\n      getlocal2\n      callpropvoid        {q("_-hb")}, 1'
     edit(network, method('_-ux', lambda n: private(n, 'com.company.assembleegameclient.net:_-1f#0')), send,
