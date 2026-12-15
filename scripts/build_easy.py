@@ -282,6 +282,10 @@ def transform(root):
     pushbyte 0
     ifle done
     getlocal0
+    getproperty {q('size_')}
+    pushbyte 0
+    ifle done
+    getlocal0
     istype {player_type}
     iffalse enemy
     {DATA}
