@@ -64,6 +64,21 @@ class EasyClientTest(unittest.TestCase):
         self.assertIn('pushstring          "Glow"', options)
 
     @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
+    def test_chat_input_records_sent_lines_and_recalls_them_with_arrows(self):
+        abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / 'game.abc').write_bytes(abc[abc.index(0, 4) + 1:])
+            subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
+            chat = (Path(directory) / 'game/com/company/assembleegameclient/ui/_-4D.class.asasm').read_text()
+        enter = chat[chat.index('trait method QName(PrivateNamespace("*", "com.company.assembleegameclient.ui:_-4D#0"), "_-0-e")'):]
+        enter = enter[:enter.index(' end ; trait')]
+        self.assertIn('"easyHistoryKey"), 1', enter)
+        self.assertRegex(enter, r'"easyRecord"\), 1\n\s+callpropvoid +QName\(PackageNamespace\(""\), "_-Ck"\), 1')
+        self.assertRegex(chat, r'(?m)^ trait slot QName\(PackageNamespace\(""\), "easyHistory"\)')
+        record = chat[chat.index('trait method QName(PackageNamespace(""), "easyRecord")'):]
+        self.assertIn('pushbyte            -20', record[:record.index(' end ; trait')])
+
+    @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
     def test_inventory_hotkeys_equip_and_health_bar_options_draw_bars(self):
         abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
         with tempfile.TemporaryDirectory() as directory:
