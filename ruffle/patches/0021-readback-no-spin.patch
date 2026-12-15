@@ -1,18 +1,18 @@
 diff --git a/render/wgpu/src/utils.rs b/render/wgpu/src/utils.rs
-index 37523a4..d7202a8 100644
+index 37523a4..2248bdd 100644
 --- a/render/wgpu/src/utils.rs
 +++ b/render/wgpu/src/utils.rs
-@@ -146,7 +146,12 @@ pub fn capture_image<R, F: FnOnce(&[u8], u32) -> R>(
+@@ -146,6 +146,13 @@ pub fn capture_image<R, F: FnOnce(&[u8], u32) -> R>(
              timeout: None,
          })
          .expect("Device must not fail to poll");
--    let _ = receiver.recv().expect("MPSC channel must not fail");
-+    // poll(Wait) runs every map callback that can still complete. A blocking recv
-+    // spins forever on wasm when WebGL loses its context, freezing the whole tab.
-+    receiver
++    // Single-threaded wasm can only deliver the map callback inside poll; a blocking recv
++    // would spin forever (freezing the tab) when WebGL loses its context.
++    #[cfg(target_family = "wasm")]
++    let _ = receiver
 +        .try_recv()
-+        .expect("GPU readback did not complete; the graphics context was probably lost. Reload the page.")
-+        .expect("GPU readback buffer must map");
++        .expect("GPU readback did not complete; the graphics context was probably lost. Reload the page.");
++    #[cfg(not(target_family = "wasm"))]
+     let _ = receiver.recv().expect("MPSC channel must not fail");
      let map = buffer_slice
          .get_mapped_range()
-         .expect("Buffer slice must be mappable");
