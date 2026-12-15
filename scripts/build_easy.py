@@ -17,6 +17,7 @@ UI = 'com.company.assembleegameclient.ui'
 INDEX = 'MultinameL([PackageNamespace("")])'
 PLATFORM = 'openrotmg-easy'
 DATA = f'getlex {q("Parameters", PARAMETERS)}\ngetproperty {q("data_")}'
+PUSH = 'QName(Namespace("http://adobe.com/AS3/2006/builtin"), "push")'
 
 
 def edit(path, method, old, new):
@@ -91,6 +92,7 @@ def transform(root):
     game = root / 'com/company/assembleegameclient/game/GameSprite.class.asasm'
     chat = root / 'com/company/assembleegameclient/ui/_-4D.class.asasm'
     minimap = root / 'com/company/assembleegameclient/ui/_-ej.class.asasm'
+    inventory = root / 'com/company/assembleegameclient/ui/Inventory.class.asasm'
     options = root / '_-0CP/Options.class.asasm'
     player_type = q('Player', OBJECTS)
     mouse = q('MouseEvent', 'flash.events')
@@ -107,7 +109,8 @@ def transform(root):
     default = lambda name, value: f'getlocal0\npushstring "{name}"\n{value}\ncallpropvoid {private("_-iw", PARAMETERS + ":Parameters/class#0")}, 2\n'
     prefix(parameters, defaults, default('easyZoom', 'pushshort 150') + default('easyOthers', 'pushbyte 100')
            + default('easyAllyShots', 'pushtrue') + default('easyOutlines', 'pushtrue')
-           + default('easyGlow', 'pushtrue') + default('easyParticles', 'pushtrue'))
+           + default('easyGlow', 'pushtrue') + default('easyParticles', 'pushtrue') + default('easyBarsSelf', 'pushfalse')
+           + default('easyBarsPlayers', 'pushfalse') + default('easyBarsEnemies', 'pushfalse'))
     edit(parameters, ' cinit\n', '"[/tutorial]: enter the tutorial\\n"',
          '"[/tutorial]: enter the tutorial\\n[/vault]: go to your vault\\n[/realm]: go to the most populated realm\\n"')
 
@@ -243,6 +246,83 @@ def transform(root):
     hidden = f'getlocal0\ncallproperty {q("easyAlpha")}, 0\npushbyte 0\nifgt visible\nreturnvoid\nvisible:'
     prefix(player, method('draw'), hidden)
     prefix(objects, method('drawShadow'), hidden)
+
+    # Inventory hotkeys take the slot double-click path (_-Vq), which equips gear and otherwise uses the item.
+    edit(inventory, method('useItem'), f'callpropvoid        {q("attemptUse")}, 0', instructions(f'''dup
+    getproperty {q('_-XB')}
+    iffalse empty
+    callpropvoid {private('_-Vq', UI + ':_-E6')}, 0
+    returnvoid
+    empty:
+    pop'''))
+
+    # Health bars sit under the feet (posS_[3], posS_[4]); _-LT is maxHP_ and _-aY is hp_.
+    bar = lambda color, width: f'''getlocal1
+    findpropstrict {q('GraphicsSolidFill', 'flash.display')}
+    pushint {color}
+    constructprop {q('GraphicsSolidFill', 'flash.display')}, 1
+    callpropvoid {PUSH}, 1
+    getlocal1
+    findpropstrict {q('GraphicsPath', 'flash.display')}
+    getlex {q('_-9e', 'com.company.util')}
+    getproperty {q('_-H2')}
+    getlex {q('Vector', '__AS3__.vec')}
+    getlex {q('Number')}
+    applytype 1
+    pushbyte 8
+    construct 1
+''' + ''.join(f'dup\npushbyte {i}\n{v}\nsetproperty {INDEX}\n' for i, v in enumerate(
+        ['getlocal2', 'getlocal3', f'getlocal2\n{width}\nadd', 'getlocal3', f'getlocal2\n{width}\nadd', 'getlocal3\npushbyte 3\nadd', 'getlocal2', 'getlocal3\npushbyte 3\nadd'])) + f'''constructprop {q('GraphicsPath', 'flash.display')}, 2
+    callpropvoid {PUSH}, 1\n'''
+    pos = lambda index: f'getlocal0\ngetproperty {q("_-bY")}\npushbyte {index}\ngetproperty {INDEX}'
+    add_method(objects, 'easyHealthBar', [f'TypeName({q("Vector", "__AS3__.vec")}<{q("IGraphicsData", "flash.display")}>)'], f'''getlocal0
+    pushscope
+    getlocal0
+    getproperty {q('_-LT')}
+    pushbyte 0
+    ifle done
+    getlocal0
+    istype {player_type}
+    iffalse enemy
+    {DATA}
+    getlocal0
+    getlocal0
+    getproperty {q('map_')}
+    getproperty {q('player_')}
+    ifstrictne other
+    getproperty {q('easyBarsSelf')}
+    iffalse done
+    jump draw
+    other:
+    getproperty {q('easyBarsPlayers')}
+    iffalse done
+    jump draw
+    enemy:
+    getlocal0
+    getproperty {q('props_')}
+    getproperty {q('isEnemy_')}
+    iffalse done
+    {DATA}
+    getproperty {q('easyBarsEnemies')}
+    iffalse done
+    draw:
+    {pos(3)}
+    pushbyte 15
+    subtract
+    setlocal2
+    {pos(4)}
+    pushbyte 2
+    add
+    setlocal3
+    {bar(0x202020, 'pushbyte 30')}
+    {bar(0xE03030, f"pushbyte 30{chr(10)}getlocal0{chr(10)}getproperty {q('_-aY')}{chr(10)}multiply{chr(10)}getlocal0{chr(10)}getproperty {q('_-LT')}{chr(10)}divide")}
+    getlocal1
+    getlex {q('_-9e', 'com.company.util')}
+    getproperty {q('END_FILL')}
+    callpropvoid {PUSH}, 1
+    done:
+    returnvoid''', locals_=4)
+    edit(objects, method('draw'), 'L470:\n      returnvoid', 'L470:\n' + instructions(f'getlocal0\ngetlocal1\ncallpropvoid {q("easyHealthBar")}, 1') + '      returnvoid')
 
     # Right-click teleports through the ordinary Player.teleportTo cooldown and Teleport packet.
     edit(chat, method('_-x5', lambda n: private(n, UI + ':_-4D#0')),
@@ -428,7 +508,11 @@ def transform(root):
                    + choice('easyGlow', 'Glow', 'Soft glow around sprites (Off is faster)',
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                    + choice('easyParticles', 'Hit Particles', 'Hit and death particle bursts (Off is faster)',
-                            ['On', 'Off'], ['pushtrue\n', 'pushfalse\n']))
+                            ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
+                   + ''.join(choice(name, title, f'Health bar under {who}', ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
+                             for name, title, who in [('easyBarsSelf', 'My Health Bar', 'your character'),
+                                                      ('easyBarsPlayers', 'Player Health Bars', 'other players'),
+                                                      ('easyBarsEnemies', 'Enemy Health Bars', 'enemies')]))
 
 
 def tags(movie):
