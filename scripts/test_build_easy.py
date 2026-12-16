@@ -99,3 +99,20 @@ class EasyClientTest(unittest.TestCase):
         for option, title in [('easyBarsSelf', 'My Health Bar'), ('easyBarsPlayers', 'Player Health Bars'), ('easyBarsEnemies', 'Enemy Health Bars')]:
             self.assertIn(f'"{option}")', objects)
             self.assertIn(f'pushstring          "{title}"', options)
+
+    @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
+    def test_effects_option_keeps_only_incoming_damage_warnings_and_gates_trails(self):
+        abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / 'game.abc').write_bytes(abc[abc.index(0, 4) + 1:])
+            subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
+            game = Path(directory) / 'game/com/company/assembleegameclient'
+            network = (game / 'net/_-1f.class.asasm').read_text()
+            projectile = (game / 'objects/Projectile.class.asasm').read_text()
+            options = (Path(directory) / 'game/_-0CP/Options.class.asasm').read_text()
+        show = network[network.index('trait method QName(PrivateNamespace("*", "com.company.assembleegameclient.net:_-1f#0"), "_-Vz")'):]
+        show = re.sub(r'\n\s*\n', '\n', show[show.index('code\n'):])
+        self.assertRegex(show, r'^code\n +getlex .*"Parameters"\)\n +getproperty .*"data_"\)\n +getproperty .*"easyEffects"\)\n +iftrue +(L\d+)\n'
+                         r' +pushbyte +4\n +pushbyte +15\n +pushbyte +16\n +newarray +3\n(?:.*\n){4} +ifge +\1\n +returnvoid\n')
+        self.assertEqual(projectile.count('"easyTrail"), 3'), 3)
+        self.assertIn('pushstring          "Effects"', options)
