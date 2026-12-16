@@ -109,7 +109,8 @@ def transform(root):
     default = lambda name, value: f'getlocal0\npushstring "{name}"\n{value}\ncallpropvoid {private("_-iw", PARAMETERS + ":Parameters/class#0")}, 2\n'
     prefix(parameters, defaults, default('easyZoom', 'pushshort 150') + default('easyOthers', 'pushbyte 100')
            + default('easyAllyShots', 'pushtrue') + default('easyOutlines', 'pushtrue')
-           + default('easyGlow', 'pushtrue') + default('easyParticles', 'pushtrue') + default('easyBarsSelf', 'pushfalse')
+           + default('easyGlow', 'pushtrue') + default('easyParticles', 'pushtrue') + default('easyEffects', 'pushtrue')
+           + default('easyBarsSelf', 'pushfalse')
            + default('easyBarsPlayers', 'pushfalse') + default('easyBarsEnemies', 'pushfalse'))
     edit(parameters, ' cinit\n', '"[/tutorial]: enter the tutorial\\n"',
          '"[/tutorial]: enter the tutorial\\n[/vault]: go to your vault\\n[/realm]: go to the most populated realm\\n"')
@@ -143,7 +144,26 @@ def transform(root):
         if found != count:
             raise RuntimeError(f'Expected {count} hit effects in {path.name}, found {found}')
         path.write_text(text)
-    for name, option in [('easyAllyShot', 'easyAllyShots'), ('easyEffect', 'easyParticles')]:
+    text, found = re.subn(r'("_-06s"\), 6\n(?: +get\w+ +.*\n)+ +callpropvoid +)' + re.escape(q('addObj')), r'\1' + q('easyTrail'), projectile.read_text())
+    if found != 3:
+        raise RuntimeError(f'Expected 3 projectile trail particles, found {found}')
+    projectile.write_text(text)
+    # Effects Off keeps only server effects warning of incoming enemy damage: Throw (4), Flash (15) and ThrowProjectile (16).
+    prefix(network, method('_-Vz', lambda n: private(n, 'com.company.assembleegameclient.net:_-1f#0')), f'''{DATA}
+    getproperty {q('easyEffects')}
+    iftrue shown
+    pushbyte 4
+    pushbyte 15
+    pushbyte 16
+    newarray 3
+    getlocal1
+    getproperty {q('effectType_')}
+    callproperty {q('indexOf')}, 1
+    pushbyte 0
+    ifge shown
+    returnvoid
+    shown:''')
+    for name, option in [('easyAllyShot', 'easyAllyShots'), ('easyEffect', 'easyParticles'), ('easyTrail', 'easyEffects')]:
         add_method(world, name, [q('BasicObject', OBJECTS), q('Number'), q('Number')], f'''getlocal0
         pushscope
         {DATA}
@@ -573,6 +593,8 @@ def transform(root):
     edit(network, method('_-ux', lambda n: private(n, 'com.company.assembleegameclient.net:_-1f#0')), send,
          instructions(f'getlocal2\npushstring "{PLATFORM}"\nsetproperty {q("playPlatform")}') + '      ' + send)
 
+    # Ten rows of 32px controls only clear the bottom buttons (y=520) at 40px spacing.
+    edit(options, method('_-yZ', lambda n: private(n, '_-0CP:Options#0')), 'pushbyte            44\n', 'pushbyte            40\n')
     prefix(options, method('_-RE', lambda n: private(n, '_-0CP:Options#0')), choice('easyZoom', 'Zoom Out', 'How far the camera is zoomed out',
                                            ['100%', '150%', '200%', '250%', '300%'], [f'pushshort {v}\n' for v in [100, 150, 200, 250, 300]])
                    + choice('easyOthers', 'Other Players', 'Opacity of other players and their names',
@@ -584,6 +606,8 @@ def transform(root):
                    + choice('easyGlow', 'Glow', 'Soft glow around sprites (Off is faster)',
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                    + choice('easyParticles', 'Hit Particles', 'Hit and death particle bursts (Off is faster)',
+                            ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
+                   + choice('easyEffects', 'Effects', 'Ability and heal particles (Off is faster; AoE warnings stay)',
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                    + ''.join(choice(name, title, f'Health bar under {who}', ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                              for name, title, who in [('easyBarsSelf', 'My Health Bar', 'your character'),
