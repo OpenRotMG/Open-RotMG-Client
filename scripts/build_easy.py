@@ -111,7 +111,8 @@ def transform(root):
            + default('easyAllyShots', 'pushtrue') + default('easyOutlines', 'pushtrue')
            + default('easyGlow', 'pushtrue') + default('easyParticles', 'pushtrue') + default('easyEffects', 'pushtrue')
            + default('easyBarsSelf', 'pushfalse')
-           + default('easyBarsPlayers', 'pushfalse') + default('easyBarsEnemies', 'pushfalse'))
+           + default('easyBarsPlayers', 'pushfalse') + default('easyBarsEnemies', 'pushfalse')
+           + default('easyFrameRate', 'pushbyte 60'))
     edit(parameters, ' cinit\n', '"[/tutorial]: enter the tutorial\\n"',
          '"[/tutorial]: enter the tutorial\\n[/vault]: go to your vault\\n[/realm]: go to the most populated realm\\n"')
 
@@ -515,6 +516,10 @@ def transform(root):
     listen = lambda verb: f'getlocal0\ngetproperty {q("stage")}\npushstring "rightMouseDown"\ngetlocal0\ngetproperty {q("easyRightClick")}\ncallpropvoid {q(verb)}, 2'
     prefix(game, method('onAddedToStage'), listen('addEventListener'))
     prefix(game, method('onRemovedFromStage'), listen('removeEventListener'))
+    # Gameplay advances by getTimer elapsed time, so a faster stage only adds frames; only differing values are written.
+    stage, rate = f'getlocal0\ngetproperty {q("stage")}\n', f'{DATA}\ngetproperty {q("easyFrameRate")}\n'
+    prefix(game, method('onEnterFrame', lambda n: private(n, 'com.company.assembleegameclient.game:GameSprite/instance')),
+           f'{stage}getproperty {q("frameRate")}\n{rate}ifeq easyFrameRateSet\n{stage}{rate}setproperty {q("frameRate")}\neasyFrameRateSet:')
 
     # Up/Down in the chat input recall this session's last 20 sent lines; the static list survives map changes.
     box, field = q('_-4D', UI), private('_-bn', UI + ':_-4D#0')
@@ -593,7 +598,7 @@ def transform(root):
     edit(network, method('_-ux', lambda n: private(n, 'com.company.assembleegameclient.net:_-1f#0')), send,
          instructions(f'getlocal2\npushstring "{PLATFORM}"\nsetproperty {q("playPlatform")}') + '      ' + send)
 
-    # Ten rows of 32px controls only clear the bottom buttons (y=520) at 40px spacing.
+    # Twenty controls fill ten rows of 32px, which only clear the bottom buttons (y=520) at 40px spacing.
     edit(options, method('_-yZ', lambda n: private(n, '_-0CP:Options#0')), 'pushbyte            44\n', 'pushbyte            40\n')
     prefix(options, method('_-RE', lambda n: private(n, '_-0CP:Options#0')), choice('easyZoom', 'Zoom Out', 'How far the camera is zoomed out',
                                            ['100%', '150%', '200%', '250%', '300%'], [f'pushshort {v}\n' for v in [100, 150, 200, 250, 300]])
@@ -612,7 +617,9 @@ def transform(root):
                    + ''.join(choice(name, title, f'Health bar under {who}', ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                              for name, title, who in [('easyBarsSelf', 'My Health Bar', 'your character'),
                                                       ('easyBarsPlayers', 'Player Health Bars', 'other players'),
-                                                      ('easyBarsEnemies', 'Enemy Health Bars', 'enemies')]))
+                                                      ('easyBarsEnemies', 'Enemy Health Bars', 'enemies')])
+                   + choice('easyFrameRate', 'Frame Rate', 'Frames per second (higher needs a faster PC)',
+                            ['60', '120', '144', '240'], [f'pushshort {v}\n' for v in [60, 120, 144, 240]]))
 
 
 def tags(movie):

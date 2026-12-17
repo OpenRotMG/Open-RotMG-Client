@@ -116,3 +116,21 @@ class EasyClientTest(unittest.TestCase):
                          r' +pushbyte +4\n +pushbyte +15\n +pushbyte +16\n +newarray +3\n(?:.*\n){4} +ifge +\1\n +returnvoid\n')
         self.assertEqual(projectile.count('"easyTrail"), 3'), 3)
         self.assertIn('pushstring          "Effects"', options)
+
+    @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
+    def test_frame_rate_option_sets_stage_frame_rate_each_game_frame_and_fits_options(self):
+        abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / 'game.abc').write_bytes(abc[abc.index(0, 4) + 1:])
+            subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
+            game = (Path(directory) / 'game/com/company/assembleegameclient/game/GameSprite.class.asasm').read_text()
+            options = (Path(directory) / 'game/_-0CP/Options.class.asasm').read_text()
+        frame = game[game.index('GameSprite/instance"), "onEnterFrame")\n   method'):]
+        frame = re.sub(r'\n\s*\n', '\n', frame[frame.index('code\n'):frame.index(' end ; trait')])
+        self.assertRegex(frame, r'^code\n +getlocal0\n +getproperty .*"stage"\)\n +getproperty .*"frameRate"\)\n(?:.*\n){2} +getproperty .*"easyFrameRate"\)\n'
+                         r' +ifeq +(L\d+)\n(?:.*\n){4} +getproperty .*"easyFrameRate"\)\n +setproperty .*"frameRate"\)\n\1:')
+        tab = options[options.index('"_-RE")\n   method'):]
+        tab = tab[:tab.index(' end ; trait')]
+        self.assertIn('pushstring          "Frame Rate"', tab)
+        # Two 40px columns from y=122 must end above the bottom buttons at y=520.
+        self.assertLessEqual(122 + (tab.count('"_-yZ"), 1') - 1) // 2 * 40 + 32, 520)
