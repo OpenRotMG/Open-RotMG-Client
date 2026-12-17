@@ -447,7 +447,7 @@ def transform(root):
     returnvoid''', locals_=4)
     edit(objects, method('draw'), 'L470:\n      returnvoid', 'L470:\n' + instructions(f'getlocal0\ngetlocal1\ncallpropvoid {q("easyHealthBar")}, 1') + '      returnvoid')
 
-    # Right-click teleports through the ordinary Player.teleportTo cooldown and Teleport packet.
+    # Chat and minimap teleports take priority; only the map casts via the same Player method and coordinates as Space.
     edit(chat, method('_-x5', lambda n: private(n, UI + ':_-4D#0')),
          f'callproperty        {q("_-0Hu")}, 0\n      coerce              {q("TextBlock", "flash.text.engine")}\n      setlocal            6\n',
          f'callproperty        {q("_-0Hu")}, 0\n      coerce              {q("TextBlock", "flash.text.engine")}\n      setlocal            6\n'
@@ -588,9 +588,21 @@ def transform(root):
     istype {q('_-ej', UI)}
     iftrue found
     getlocal 5
+    getlocal0
+    getproperty {q('map_')}
+    ifeq cast
+    getlocal 5
     getproperty {q('parent')}
     setlocal 5
     jump ancestors
+    cast:
+    getlocal2
+    getlocal 5
+    getproperty {q('mouseX')}
+    getlocal 5
+    getproperty {q('mouseY')}
+    callpropvoid {q('_-lY')}, 2
+    returnvoid
     found:
     getlocal 5
     astype {q('_-ej', UI)}

@@ -34,6 +34,18 @@ class EasyClientTest(unittest.TestCase):
         self.assertNotIn(b'AssembleeGameClientOptions', movie)
 
     @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
+    def test_right_click_casts_only_on_the_map_and_keeps_teleport_targets(self):
+        abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / 'game.abc').write_bytes(abc[abc.index(0, 4) + 1:])
+            subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
+            game = (Path(directory) / 'game/com/company/assembleegameclient/game/GameSprite.class.asasm').read_text()
+        click = game.split(easy.method('easyRightClick'))[1].split(' end ; trait')[0]
+        self.assertRegex(click, r'(?s)"easyTarget"\), 1.*"map_"\)\s+ifeq +(L\d+).*?\1:\s+label\s+getlocal2\s+'
+                         r'getlocal +5\s+getproperty .*?"mouseX"\)\s+getlocal +5\s+getproperty .*?"mouseY"\)\s+'
+                         r'callpropvoid .*?"_-lY"\), 2\s+returnvoid.*"easyTarget"\), 0.*"teleportTo"\), 1')
+
+    @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
     def test_trait_slot_ids_stay_within_trait_counts_for_adobe_flash(self):
         # Adobe Flash rejects the whole ABC (#1107) for a slotid beyond its trait list; Ruffle accepts it.
         abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
