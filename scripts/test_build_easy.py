@@ -86,11 +86,17 @@ class EasyClientTest(unittest.TestCase):
             subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
             ui = Path(directory) / 'game/com/company/assembleegameclient/ui'
             inventory = (ui / 'Inventory.class.asasm').read_text()
+            hud_bar = (ui / '_-0MY.class.asasm').read_text()
+            parameters = (ui.parent / 'parameters/Parameters.class.asasm').read_text()
             objects = (Path(directory) / 'game/com/company/assembleegameclient/objects/GameObject.class.asasm').read_text()
             options = (Path(directory) / 'game/_-0CP/Options.class.asasm').read_text()
         use = inventory[inventory.index('"useItem")'):]
         self.assertIn('"_-Vq"), 0', use[:use.index(' end ; trait')])
         self.assertNotIn('"attemptUse"), 0', use[:use.index(' end ; trait')])
+        self.assertRegex(parameters, r'pushstring +"easyBarNumbers"\s+pushtrue')
+        self.assertIn('pushstring          "Bar Numbers"', options)
+        self.assertRegex(hud_bar, r'"easyBarNumbers"\)\s+ifne +(L\d+)\s+returnvoid\s+\1:')
+        self.assertRegex(hud_bar, r'"_-68"\)\s+getlocal0\s+getproperty .*"parent"\)\s+istype .*"_-TW"\)\s+getlocal0\s+getproperty .*"easyBarNumbers"\)\s+bitand\s+bitor')
         draw = objects[objects.index('"draw") flag OVERRIDE'):]
         self.assertIn('"easyHealthBar"), 1', draw[:draw.index(' end ; trait')])
         bar = objects[objects.index('trait method QName(PackageNamespace(""), "easyHealthBar")'):]

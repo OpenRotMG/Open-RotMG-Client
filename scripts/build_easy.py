@@ -94,6 +94,7 @@ def transform(root):
     minimap = root / 'com/company/assembleegameclient/ui/_-ej.class.asasm'
     inventory = root / 'com/company/assembleegameclient/ui/Inventory.class.asasm'
     slot_ = root / 'com/company/assembleegameclient/ui/_-E6.class.asasm'
+    hud_bar = root / 'com/company/assembleegameclient/ui/_-0MY.class.asasm'
     options = root / '_-0CP/Options.class.asasm'
     player_type = q('Player', OBJECTS)
     mouse = q('MouseEvent', 'flash.events')
@@ -111,7 +112,7 @@ def transform(root):
     prefix(parameters, defaults, default('easyZoom', 'pushshort 150') + default('easyOthers', 'pushbyte 100')
            + default('easyAllyShots', 'pushtrue') + default('easyOutlines', 'pushtrue')
            + default('easyGlow', 'pushtrue') + default('easyParticles', 'pushtrue') + default('easyEffects', 'pushtrue')
-           + default('easyBarsSelf', 'pushfalse')
+           + default('easyBarNumbers', 'pushtrue') + default('easyBarsSelf', 'pushfalse')
            + default('easyBarsPlayers', 'pushfalse') + default('easyBarsEnemies', 'pushfalse')
            + default('easyFrameRate', 'pushbyte 60') + default('easyBagSwap', 'pushtrue'))
     edit(parameters, ' cinit\n', '"[/tutorial]: enter the tutorial\\n"',
@@ -695,7 +696,30 @@ def transform(root):
     edit(network, method('_-ux', lambda n: private(n, 'com.company.assembleegameclient.net:_-1f#0')), send,
          instructions(f'getlocal2\npushstring "{PLATFORM}"\nsetproperty {q("playPlatform")}') + '      ' + send)
 
-    # Twenty-one controls fill eleven rows of 32px, which only clear the bottom buttons (y=520) at 36px spacing.
+    # Include the option in draw's cache key so toggling works even at full HP/MP.
+    slot(hud_bar, 'easyBarNumbers', q('Boolean'), 'False()')
+    numbers = f'{DATA}\ngetproperty {q("easyBarNumbers")}'
+    edit(hud_bar, method('draw'), '      returnvoid\n\nL128:\n', instructions(f'''getlocal0
+    getproperty {q('easyBarNumbers')}
+    {numbers}
+    ifne L128
+    returnvoid
+    L128:
+    getlocal0
+    {numbers}
+    setproperty {q('easyBarNumbers')}'''))
+
+    # _-68 is hover; only the player's HUD (_-TW) should pin the native readout.
+    hover = f'getproperty         {q("_-68")}\n'
+    edit(hud_bar, method('_-0EJ', lambda n: private(n, UI + ':_-0MY/instance')), hover, hover + instructions(f'''getlocal0
+    getproperty {q('parent')}
+    istype {q('_-TW', UI)}
+    getlocal0
+    getproperty {q('easyBarNumbers')}
+    bitand
+    bitor'''))
+
+    # Eleven rows of 32px only clear the bottom buttons (y=520) at 36px spacing.
     edit(options, method('_-yZ', lambda n: private(n, '_-0CP:Options#0')), 'pushbyte            44\n', 'pushbyte            36\n')
     prefix(options, method('_-RE', lambda n: private(n, '_-0CP:Options#0')), choice('easyZoom', 'Zoom Out', 'How far the camera is zoomed out',
                                            ['100%', '150%', '200%', '250%', '300%'], [f'pushshort {v}\n' for v in [100, 150, 200, 250, 300]])
@@ -715,6 +739,8 @@ def transform(root):
                              for name, title, who in [('easyBarsSelf', 'My Health Bar', 'your character'),
                                                       ('easyBarsPlayers', 'Player Health Bars', 'other players'),
                                                       ('easyBarsEnemies', 'Enemy Health Bars', 'enemies')])
+                   + choice('easyBarNumbers', 'Bar Numbers', 'Always show XP or Fame, HP and MP values on your bars',
+                            ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                    + choice('easyFrameRate', 'Frame Rate', 'Frames per second (higher needs a faster PC)',
                             ['60', '120', '144', '240'], [f'pushshort {v}\n' for v in [60, 120, 144, 240]])
                    + choice('easyBagSwap', 'Bag Swap', 'Double-click a full-inventory bag item to swap it with your gear',
