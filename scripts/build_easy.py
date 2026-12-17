@@ -93,6 +93,7 @@ def transform(root):
     chat = root / 'com/company/assembleegameclient/ui/_-4D.class.asasm'
     minimap = root / 'com/company/assembleegameclient/ui/_-ej.class.asasm'
     inventory = root / 'com/company/assembleegameclient/ui/Inventory.class.asasm'
+    slot_ = root / 'com/company/assembleegameclient/ui/_-E6.class.asasm'
     options = root / '_-0CP/Options.class.asasm'
     player_type = q('Player', OBJECTS)
     mouse = q('MouseEvent', 'flash.events')
@@ -112,7 +113,7 @@ def transform(root):
            + default('easyGlow', 'pushtrue') + default('easyParticles', 'pushtrue') + default('easyEffects', 'pushtrue')
            + default('easyBarsSelf', 'pushfalse')
            + default('easyBarsPlayers', 'pushfalse') + default('easyBarsEnemies', 'pushfalse')
-           + default('easyFrameRate', 'pushbyte 60'))
+           + default('easyFrameRate', 'pushbyte 60') + default('easyBagSwap', 'pushtrue'))
     edit(parameters, ' cinit\n', '"[/tutorial]: enter the tutorial\\n"',
          '"[/tutorial]: enter the tutorial\\n[/vault]: go to your vault\\n[/realm]: go to the most populated realm\\n"')
 
@@ -276,6 +277,102 @@ def transform(root):
     returnvoid
     empty:
     pop'''))
+
+    # attemptUse is the only consumable path (double-click, hotkeys, bags); Heal/Magic-only items are refused when nothing would be restored.
+    error_sound = f'getlex {q("_-5T", "_-vf")}\npushstring "error"\ncallpropvoid {q("play")}, 1'
+    prefix(slot_, method('attemptUse'), f'getlocal0\ncallproperty {q("easyWasted")}, 0\niffalse easyUse\n{error_sound}\nreturnvoid\neasyUse:')
+    condition = lambda bit: f'getlocal2\ngetproperty {q("_-9B")}\ngetlex {q("ConditionEffect", "com.company.assembleegameclient.util")}\ngetproperty {q(bit)}\nbitand\npushbyte 0\nifne loop'
+    add_method(slot_, 'easyWasted', [], f'''getlocal0
+    pushscope
+    getlex {q('ObjectLibrary', OBJECTS)}
+    getproperty {q('_-QF')}
+    getlocal0
+    getproperty {q('objectType_')}
+    getproperty {INDEX}
+    coerce {q('XML')}
+    setlocal1
+    getlocal1
+    iffalse allowed
+    getlocal1
+    pushstring "Consumable"
+    callproperty QName(Namespace("http://adobe.com/AS3/2006/builtin"), "hasOwnProperty"), 1
+    iffalse allowed
+    getlocal0
+    getproperty {q('_-e9')}
+    getproperty {q('gs_')}
+    getproperty {q('map_')}
+    getproperty {q('player_')}
+    coerce {player_type}
+    setlocal2
+    getlocal2
+    iffalse allowed
+    getlocal1
+    getproperty {q('Activate')}
+    coerce_a
+    setlocal3
+    pushbyte 0
+    setlocal 4
+    pushfalse
+    setlocal 6
+    loop:
+    hasnext2 3, 4
+    iffalse checked
+    getlocal3
+    getlocal 4
+    nextvalue
+    coerce_s
+    setlocal 5
+    pushtrue
+    setlocal 6
+    getlocal 5
+    pushstring "Heal"
+    ifeq hp
+    getlocal 5
+    pushstring "HealNova"
+    ifeq hp
+    getlocal 5
+    pushstring "Magic"
+    ifeq mp
+    getlocal 5
+    pushstring "MagicNova"
+    ifeq mp
+    jump allowed
+    hp:
+    getlocal2
+    getproperty {q('_-aY')}
+    getlocal2
+    getproperty {q('_-LT')}
+    ifge loop
+    {condition('_-q-')}
+    jump allowed
+    mp:
+    getlocal2
+    getproperty {q('_-86')}
+    getlocal2
+    getproperty {q('_-a7')}
+    ifge loop
+    {condition('_-IT')}
+    allowed:
+    pushfalse
+    returnvalue
+    checked:
+    getlocal 6
+    returnvalue''', locals_=7, returns=q('Boolean'))
+    # A full-inventory bag double-click swaps with matching gear (_-0Av); Bag Swap Off refuses it instead.
+    edit(slot_, method('_-00W', lambda n: private(n, UI + ':_-E6')), f'callpropvoid        {private("_-0Av", UI + ":_-E6")}, 1',
+         f'callpropvoid        {q("easyBagSwap")}, 1')
+    add_method(slot_, 'easyBagSwap', [q('_-E6', UI)], f'''getlocal0
+    pushscope
+    {DATA}
+    getproperty {q('easyBagSwap')}
+    iftrue allowed
+    {error_sound}
+    returnvoid
+    allowed:
+    getlocal0
+    getlocal1
+    callpropvoid {private('_-0Av', UI + ':_-E6')}, 1
+    returnvoid''')
 
     # Health bars sit under the feet (posS_[3], posS_[4]); _-LT is maxHP_ and _-aY is hp_.
     bar = lambda color, width: f'''getlocal1
@@ -598,8 +695,8 @@ def transform(root):
     edit(network, method('_-ux', lambda n: private(n, 'com.company.assembleegameclient.net:_-1f#0')), send,
          instructions(f'getlocal2\npushstring "{PLATFORM}"\nsetproperty {q("playPlatform")}') + '      ' + send)
 
-    # Twenty controls fill ten rows of 32px, which only clear the bottom buttons (y=520) at 40px spacing.
-    edit(options, method('_-yZ', lambda n: private(n, '_-0CP:Options#0')), 'pushbyte            44\n', 'pushbyte            40\n')
+    # Twenty-one controls fill eleven rows of 32px, which only clear the bottom buttons (y=520) at 36px spacing.
+    edit(options, method('_-yZ', lambda n: private(n, '_-0CP:Options#0')), 'pushbyte            44\n', 'pushbyte            36\n')
     prefix(options, method('_-RE', lambda n: private(n, '_-0CP:Options#0')), choice('easyZoom', 'Zoom Out', 'How far the camera is zoomed out',
                                            ['100%', '150%', '200%', '250%', '300%'], [f'pushshort {v}\n' for v in [100, 150, 200, 250, 300]])
                    + choice('easyOthers', 'Other Players', 'Opacity of other players and their names',
@@ -619,7 +716,9 @@ def transform(root):
                                                       ('easyBarsPlayers', 'Player Health Bars', 'other players'),
                                                       ('easyBarsEnemies', 'Enemy Health Bars', 'enemies')])
                    + choice('easyFrameRate', 'Frame Rate', 'Frames per second (higher needs a faster PC)',
-                            ['60', '120', '144', '240'], [f'pushshort {v}\n' for v in [60, 120, 144, 240]]))
+                            ['60', '120', '144', '240'], [f'pushshort {v}\n' for v in [60, 120, 144, 240]])
+                   + choice('easyBagSwap', 'Bag Swap', 'Double-click a full-inventory bag item to swap it with your gear',
+                            ['On', 'Off'], ['pushtrue\n', 'pushfalse\n']))
 
 
 def tags(movie):

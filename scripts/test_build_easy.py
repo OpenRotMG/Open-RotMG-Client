@@ -132,5 +132,27 @@ class EasyClientTest(unittest.TestCase):
         tab = options[options.index('"_-RE")\n   method'):]
         tab = tab[:tab.index(' end ; trait')]
         self.assertIn('pushstring          "Frame Rate"', tab)
-        # Two 40px columns from y=122 must end above the bottom buttons at y=520.
-        self.assertLessEqual(122 + (tab.count('"_-yZ"), 1') - 1) // 2 * 40 + 32, 520)
+        # Two 36px columns from y=122 must end above the bottom buttons at y=520.
+        self.assertLessEqual(122 + (tab.count('"_-yZ"), 1') - 1) // 2 * 36 + 32, 520)
+
+    @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
+    def test_wasted_potions_are_refused_and_bag_swap_option_gates_full_inventory_swap(self):
+        abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / 'game.abc').write_bytes(abc[abc.index(0, 4) + 1:])
+            subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
+            slot = (Path(directory) / 'game/com/company/assembleegameclient/ui/_-E6.class.asasm').read_text()
+            options = (Path(directory) / 'game/_-0CP/Options.class.asasm').read_text()
+
+        def method(name):
+            body = slot[slot.index(f'"{name}")\n   method'):]
+            return re.sub(r'\n\s*\n', '\n', body[:body.index(' end ; trait')])
+        self.assertRegex(method('attemptUse'), r'code\n +getlocal0\n +callproperty .*"easyWasted"\), 0\n +iffalse +(L\d+)\n +getlex .*"_-5T"\)\n +pushstring +"error"\n(?:.*\n){2}\1:')
+        wasted = method('easyWasted')
+        for marker in ['"Consumable"', '"Activate")', '"Heal"', '"HealNova"', '"Magic"', '"MagicNova"', '"_-q-")', '"_-IT")', '"_-aY")', '"_-LT")', '"_-86")', '"_-a7")']:
+            self.assertIn(marker, wasted)
+        self.assertIn('"easyBagSwap"), 1', method('_-00W'))
+        self.assertNotIn('"_-0Av"), 1', method('_-00W'))
+        self.assertIn('"_-0Av"), 1', method('_-Vq'))
+        self.assertRegex(method('easyBagSwap'), r'"easyBagSwap"\)\n +iftrue +(L\d+)\n +getlex .*"_-5T"\)\n +pushstring +"error"\n(?:.*\n){2}\1:\n(?:.*\n){3} +callpropvoid .*"_-0Av"\), 1')
+        self.assertIn('pushstring          "Bag Swap"', options)
