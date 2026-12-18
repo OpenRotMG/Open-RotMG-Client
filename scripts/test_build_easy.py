@@ -41,7 +41,7 @@ class EasyClientTest(unittest.TestCase):
             subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
             game = (Path(directory) / 'game/com/company/assembleegameclient/game/GameSprite.class.asasm').read_text()
         click = game.split(easy.method('easyRightClick'))[1].split(' end ; trait')[0]
-        self.assertRegex(click, r'(?s)"easyTarget"\), 1.*"map_"\)\s+ifeq +(L\d+).*?\1:\s+label\s+getlocal2\s+'
+        self.assertRegex(click, r'(?s)"easyTarget"\), 1.*"map_"\)\s+ifeq +(L\d+).*?\1:\s+label\s+getlex .*?"Parameters"\)\s+getproperty .*?"data_"\)\s+getproperty .*?"easyRightCast"\)\s+iffalse +L\d+\s+getlocal2\s+'
                          r'getlocal +5\s+getproperty .*?"mouseX"\)\s+getlocal +5\s+getproperty .*?"mouseY"\)\s+'
                          r'callpropvoid .*?"_-lY"\), 2\s+returnvoid.*"easyTarget"\), 0.*"teleportTo"\), 1')
 
@@ -150,8 +150,10 @@ class EasyClientTest(unittest.TestCase):
         tab = options[options.index('"_-RE")\n   method'):]
         tab = tab[:tab.index(' end ; trait')]
         self.assertIn('pushstring          "Frame Rate"', tab)
-        # Two 36px columns from y=122 must end above the bottom buttons at y=520.
-        self.assertLessEqual(122 + (tab.count('"_-yZ"), 1') - 1) // 2 * 36 + 32, 520)
+        self.assertIn('pushstring          "Right-Click Ability"', tab)
+        # Two 36px columns from y=122 must end above the bottom buttons at y=520; the Fullscreen row exists only in AIR ("Desktop"), never in Ruffle or Flash Player.
+        controls = tab.count('"_-yZ"), 1') - ('pushstring          "Desktop"' in tab)
+        self.assertLessEqual(122 + (controls - 1) // 2 * 36 + 32, 520)
 
     @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
     def test_wasted_potions_are_refused_and_bag_swap_option_gates_full_inventory_swap(self):
