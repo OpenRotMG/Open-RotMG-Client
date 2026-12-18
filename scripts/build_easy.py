@@ -90,6 +90,7 @@ def transform(root):
     redrawer = root / 'com/company/assembleegameclient/util/TextureRedrawer.class.asasm'
     network = root / 'com/company/assembleegameclient/net/_-1f.class.asasm'
     game = root / 'com/company/assembleegameclient/game/GameSprite.class.asasm'
+    idle = root / 'com/company/assembleegameclient/game/_-0H-.class.asasm'
     chat = root / 'com/company/assembleegameclient/ui/_-4D.class.asasm'
     minimap = root / 'com/company/assembleegameclient/ui/_-ej.class.asasm'
     inventory = root / 'com/company/assembleegameclient/ui/Inventory.class.asasm'
@@ -630,6 +631,10 @@ def transform(root):
     listen = lambda verb: f'getlocal0\ngetproperty {q("stage")}\npushstring "rightMouseDown"\ngetlocal0\ngetproperty {q("easyRightClick")}\ncallpropvoid {q(verb)}, 2'
     prefix(game, method('onAddedToStage'), listen('addEventListener'))
     prefix(game, method('onRemovedFromStage'), listen('removeEventListener'))
+    # The 2012 idle timer only resets on mouse moves and keys; clicking to shoot also counts here.
+    clicks = lambda sprite, verb: f'{sprite}\ngetproperty {q("stage")}\ngetlex {mouse}\ngetproperty {q("MOUSE_DOWN")}\ngetlocal0\ngetproperty {private("onMouseMove", "com.company.assembleegameclient.game:_-0H-")}\ncallpropvoid {q(verb)}, 2'
+    prefix(idle, method('start'), clicks('getlocal1', 'addEventListener'))
+    prefix(idle, method('stop'), clicks(f'getlocal0\ngetproperty {q("gs_")}', 'removeEventListener'))
     # Gameplay advances by getTimer elapsed time, so a faster stage only adds frames; only differing values are written.
     stage, rate = f'getlocal0\ngetproperty {q("stage")}\n', f'{DATA}\ngetproperty {q("easyFrameRate")}\n'
     prefix(game, method('onEnterFrame', lambda n: private(n, 'com.company.assembleegameclient.game:GameSprite/instance')),
