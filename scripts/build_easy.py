@@ -114,7 +114,8 @@ def transform(root):
            + default('easyGlow', 'pushtrue') + default('easyParticles', 'pushtrue') + default('easyEffects', 'pushtrue')
            + default('easyBarNumbers', 'pushtrue') + default('easyBarsSelf', 'pushfalse')
            + default('easyBarsPlayers', 'pushfalse') + default('easyBarsEnemies', 'pushfalse')
-           + default('easyFrameRate', 'pushbyte 60') + default('easyBagSwap', 'pushtrue'))
+           + default('easyFrameRate', 'pushbyte 60') + default('easyBagSwap', 'pushtrue')
+           + default('easyRightCast', 'pushtrue'))
     edit(parameters, ' cinit\n', '"[/tutorial]: enter the tutorial\\n"',
          '"[/tutorial]: enter the tutorial\\n[/vault]: go to your vault\\n[/realm]: go to the most populated realm\\n"')
 
@@ -596,6 +597,9 @@ def transform(root):
     setlocal 5
     jump ancestors
     cast:
+    {DATA}
+    getproperty {q('easyRightCast')}
+    iffalse done
     getlocal2
     getlocal 5
     getproperty {q('mouseX')}
@@ -756,6 +760,8 @@ def transform(root):
                    + choice('easyFrameRate', 'Frame Rate', 'Frames per second (higher needs a faster PC)',
                             ['60', '120', '144', '240'], [f'pushshort {v}\n' for v in [60, 120, 144, 240]])
                    + choice('easyBagSwap', 'Bag Swap', 'Double-click a full-inventory bag item to swap it with your gear',
+                            ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
+                   + choice('easyRightCast', 'Right-Click Ability', 'Right-click the map to use your ability (Off keeps Mundane safe)',
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n']))
 
 
