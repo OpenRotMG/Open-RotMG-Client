@@ -143,6 +143,7 @@ class EasyClientTest(unittest.TestCase):
             subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
             game = (Path(directory) / 'game/com/company/assembleegameclient/game/GameSprite.class.asasm').read_text()
             options = (Path(directory) / 'game/_-0CP/Options.class.asasm').read_text()
+            idle = (Path(directory) / 'game/com/company/assembleegameclient/game/_-0H-.class.asasm').read_text()
         frame = game[game.index('GameSprite/instance"), "onEnterFrame")\n   method'):]
         frame = re.sub(r'\n\s*\n', '\n', frame[frame.index('code\n'):frame.index(' end ; trait')])
         self.assertRegex(frame, r'^code\n +getlocal0\n +getproperty .*"stage"\)\n +getproperty .*"frameRate"\)\n(?:.*\n){2} +getproperty .*"easyFrameRate"\)\n'
@@ -150,6 +151,8 @@ class EasyClientTest(unittest.TestCase):
         tab = options[options.index('"_-RE")\n   method'):]
         tab = tab[:tab.index(' end ; trait')]
         self.assertIn('pushstring          "Frame Rate"', tab)
+        for verb in ('addEventListener', 'removeEventListener'):
+            self.assertRegex(idle, r'"MOUSE_DOWN"\)\n +getlocal0\n +getproperty .*"onMouseMove"\)\n +callpropvoid .*"' + verb + r'"\), 2')
         self.assertIn('pushstring          "Right-Click Ability"', tab)
         # Two 36px columns from y=122 must end above the bottom buttons at y=520; the Fullscreen row exists only in AIR ("Desktop"), never in Ruffle or Flash Player.
         controls = tab.count('"_-yZ"), 1') - ('pushstring          "Desktop"' in tab)
