@@ -199,4 +199,8 @@ class EasyClientTest(unittest.TestCase):
         bags = re.sub(r'\n\s*\n', '\n', bags[:bags.index(' end ; trait')])
         self.assertRegex(bags, r'"easyMinimapBags"\)\n +convert_i\n +setlocal2\n +pushshort +1280\n +pushshort +1283\n +pushshort +1287\n +pushshort +1288\n +pushshort +1289\n')
         self.assertRegex(bags, r'"texture_"\)(?:.*\n)+? +callpropvoid .*"beginBitmapFill"\), 3')
+        for memory in ['easyBagMap', 'easyBagSeen', 'easyBagObjects']:
+            self.assertRegex(minimap, rf'\n trait slot QName\(PackageNamespace\(""\), "{memory}"\) type ')
+        self.assertRegex(bags, r'"easyBagMap"\)\n +getlocal0\n +getproperty .*"map_"\)\n +ifstricteq +\w+\n(?:.*\n)+? +setproperty .*"easyBagSeen"\)\n(?:.*\n)+? +setproperty .*"easyBagObjects"\)')
+        self.assertRegex(bags, r'"goDict_"\)\n(?:.*\n)+? +iftrue +\w+\n(?:.*\n)+? +subtract\n +pushint +60000\n +ifgt +\w+\n(?:.*\n)+? +pushshort +324\n +iflt ')
         self.assertRegex(parameters, r'pushstring +"easyMinimapBags"\s+pushbyte +0\s')
