@@ -144,6 +144,7 @@ class EasyClientTest(unittest.TestCase):
             game = (Path(directory) / 'game/com/company/assembleegameclient/game/GameSprite.class.asasm').read_text()
             options = (Path(directory) / 'game/_-0CP/Options.class.asasm').read_text()
             idle = (Path(directory) / 'game/com/company/assembleegameclient/game/_-0H-.class.asasm').read_text()
+            player = (Path(directory) / 'game/com/company/assembleegameclient/objects/Player.class.asasm').read_text()
         frame = game[game.index('GameSprite/instance"), "onEnterFrame")\n   method'):]
         frame = re.sub(r'\n\s*\n', '\n', frame[frame.index('code\n'):frame.index(' end ; trait')])
         self.assertRegex(frame, r'^code\n +getlocal0\n +getproperty .*"stage"\)\n +getproperty .*"frameRate"\)\n(?:.*\n){2} +getproperty .*"easyFrameRate"\)\n'
@@ -153,6 +154,8 @@ class EasyClientTest(unittest.TestCase):
         self.assertIn('pushstring          "Frame Rate"', tab)
         for verb in ('addEventListener', 'removeEventListener'):
             self.assertRegex(idle, r'"MOUSE_DOWN"\)\n +getlocal0\n +getproperty .*"onMouseMove"\)\n +callpropvoid .*"' + verb + r'"\), 2')
+        shoot = player[player.index('"_-GY")\n   method'):]
+        self.assertRegex(shoot[:shoot.index(' end ; trait')], r'code\n +getlocal0\n +getproperty .*"map_"\)\n +getproperty .*"gs_"\)\n +getproperty .*"_-0HR"\)\n +pushbyte +0\n +setproperty .*"_-78"\)')
         self.assertIn('pushstring          "Right-Click Ability"', tab)
         self.assertIn('pushstring          "Minimap Bags"', tab)
         layout = options[options.index('"_-yZ")\n   method'):]
