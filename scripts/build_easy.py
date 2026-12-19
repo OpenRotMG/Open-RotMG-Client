@@ -929,6 +929,9 @@ def transform(root):
     clicks = lambda sprite, verb: f'{sprite}\ngetproperty {q("stage")}\ngetlex {mouse}\ngetproperty {q("MOUSE_DOWN")}\ngetlocal0\ngetproperty {private("onMouseMove", "com.company.assembleegameclient.game:_-0H-")}\ncallpropvoid {q(verb)}, 2'
     prefix(idle, method('start'), clicks('getlocal1', 'addEventListener'))
     prefix(idle, method('stop'), clicks(f'getlocal0\ngetproperty {q("gs_")}', 'removeEventListener'))
+    # Holding the button or autofire sends no input events, so every shot also counts as activity.
+    prefix(player, method('_-GY', lambda n: private(n, 'com.company.assembleegameclient.objects:Player#0')),
+           f'getlocal0\ngetproperty {q("map_")}\ngetproperty {q("gs_")}\ngetproperty {q("_-0HR")}\npushbyte 0\nsetproperty {q("_-78")}')
     # Gameplay advances by getTimer elapsed time, so a faster stage only adds frames; only differing values are written.
     stage, rate = f'getlocal0\ngetproperty {q("stage")}\n', f'{DATA}\ngetproperty {q("easyFrameRate")}\n'
     prefix(game, method('onEnterFrame', lambda n: private(n, 'com.company.assembleegameclient.game:GameSprite/instance')),
