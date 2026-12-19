@@ -545,7 +545,7 @@ def transform(root):
     missing:
     pushnull
     returnvalue''', locals_=1, returns=player_type)
-    # Bag types by rarity (brown, purple, blue, cyan, white) as packaged by the server; rarer passes draw on top.
+    # Bag types by rarity (brown, purple, blue, cyan, white) as packaged by the server; one world scan, then rarer passes draw on top.
     matrix = lambda axis, x, y: f'''getlocal0
     getproperty {private('_-6q', UI + ':_-ej#0')}
     getproperty {q(x)}
@@ -587,10 +587,8 @@ def transform(root):
     pushshort 1289
     newarray 5
     setlocal 8
-    rank:
-    getlocal2
-    pushbyte 5
-    ifge done
+    newarray 0
+    setlocal 9
     pushbyte 0
     setlocal3
     getlocal0
@@ -598,16 +596,43 @@ def transform(root):
     getproperty {q('goDict_')}
     coerce_a
     setlocal 4
-    loop:
+    collect:
     hasnext2 4, 3
-    iffalse next
+    iffalse rank
     getlocal 4
     getlocal3
     nextvalue
     astype {q('GameObject', OBJECTS)}
     setlocal 5
     getlocal 5
-    iffalse loop
+    iffalse collect
+    getlocal 8
+    getlocal 5
+    getproperty {q('objectType_')}
+    callproperty {PUSH.replace('"push"', '"indexOf"')}, 1
+    getlocal2
+    iflt collect
+    getlocal 9
+    getlocal 5
+    callpropvoid {PUSH}, 1
+    jump collect
+    rank:
+    getlocal2
+    pushbyte 5
+    ifge done
+    pushbyte 0
+    setlocal3
+    loop:
+    getlocal3
+    getlocal 9
+    getproperty {q('length')}
+    ifge next
+    getlocal 9
+    getlocal3
+    getproperty {INDEX}
+    coerce {q('GameObject', OBJECTS)}
+    setlocal 5
+    inclocal_i 3
     getlocal 5
     getproperty {q('objectType_')}
     getlocal 8
@@ -657,7 +682,7 @@ def transform(root):
     inclocal_i 2
     jump rank
     done:
-    returnvoid''', locals_=9)
+    returnvoid''', locals_=10)
     # The player arrow (_-PT) is drawn after the entity dots, so bags go just before it and stay under the arrow.
     arrow = f'      getlocal0\n      getproperty         {private("_-PT", UI + ":_-ej#0")}\n      callpropvoid        {q("identity")}, 0\n'
     edit(minimap, method('draw'), arrow, instructions(f'getlocal0\ngetlocal 7\ncallpropvoid {q("easyBags")}, 1') + arrow)
