@@ -154,9 +154,13 @@ class EasyClientTest(unittest.TestCase):
         for verb in ('addEventListener', 'removeEventListener'):
             self.assertRegex(idle, r'"MOUSE_DOWN"\)\n +getlocal0\n +getproperty .*"onMouseMove"\)\n +callpropvoid .*"' + verb + r'"\), 2')
         self.assertIn('pushstring          "Right-Click Ability"', tab)
-        # Two 36px columns from y=122 must end above the bottom buttons at y=520; the Fullscreen row exists only in AIR ("Desktop"), never in Ruffle or Flash Player.
+        self.assertIn('pushstring          "Minimap Bags"', tab)
+        layout = options[options.index('"_-yZ")\n   method'):]
+        spacing = int(re.search(r'pushbyte +(\d+)\n+ +multiply\n+ +pushbyte +122\n', layout)[1])
+        # Two columns of 32px controls from y=122 must not overlap and must end above the bottom buttons at y=520; the Fullscreen row exists only in AIR ("Desktop"), never in Ruffle or Flash Player.
         controls = tab.count('"_-yZ"), 1') - ('pushstring          "Desktop"' in tab)
-        self.assertLessEqual(122 + (controls - 1) // 2 * 36 + 32, 520)
+        self.assertGreaterEqual(spacing, 32)
+        self.assertLessEqual(122 + (controls - 1) // 2 * spacing + 32, 520)
 
     @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
     def test_wasted_potions_are_refused_and_bag_swap_option_gates_full_inventory_swap(self):
@@ -179,3 +183,20 @@ class EasyClientTest(unittest.TestCase):
         self.assertIn('"_-0Av"), 1', method('_-Vq'))
         self.assertRegex(method('easyBagSwap'), r'"easyBagSwap"\)\n +iftrue +(L\d+)\n +getlex .*"_-5T"\)\n +pushstring +"error"\n(?:.*\n){2}\1:\n(?:.*\n){3} +callpropvoid .*"_-0Av"\), 1')
         self.assertIn('pushstring          "Bag Swap"', options)
+
+    @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
+    def test_minimap_draws_bags_by_rarity_under_the_player_arrow(self):
+        abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / 'game.abc').write_bytes(abc[abc.index(0, 4) + 1:])
+            subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
+            minimap = (Path(directory) / 'game/com/company/assembleegameclient/ui/_-ej.class.asasm').read_text()
+            parameters = (Path(directory) / 'game/com/company/assembleegameclient/parameters/Parameters.class.asasm').read_text()
+        draw = minimap[minimap.index('trait method QName(PackageNamespace(""), "draw")'):]
+        draw = draw[:draw.index(' end ; trait')]
+        self.assertRegex(draw, r'getlocal +7\n +callpropvoid .*"easyBags"\), 1\n(?:.*\n)+? +callpropvoid .*"beginBitmapFill"\), 3\n(?:.*\n)+? +returnvoid')
+        bags = minimap[minimap.index('trait method QName(PackageNamespace(""), "easyBags")'):]
+        bags = re.sub(r'\n\s*\n', '\n', bags[:bags.index(' end ; trait')])
+        self.assertRegex(bags, r'"easyMinimapBags"\)\n +convert_i\n +setlocal2\n +pushshort +1280\n +pushshort +1283\n +pushshort +1287\n +pushshort +1288\n +pushshort +1289\n')
+        self.assertRegex(bags, r'"texture_"\)(?:.*\n)+? +callpropvoid .*"beginBitmapFill"\), 3')
+        self.assertRegex(parameters, r'pushstring +"easyMinimapBags"\s+pushbyte +0\s')
