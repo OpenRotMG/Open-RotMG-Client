@@ -546,6 +546,24 @@ def transform(root):
     pushnull
     returnvalue''', locals_=1, returns=player_type)
     # Bag types by rarity (brown, purple, blue, cyan, white) as packaged by the server; one world scan, then rarer passes draw on top.
+    # The server only sends objects within 20 tiles, so seen bags are remembered per map until 60 s after first sight
+    # (the server's bag lifetime), or until their spot is back within 18 tiles (a latency margin) without them.
+    memory = lambda name: f'getlex {q("_-ej", UI)}\ngetproperty {q(name)}'
+    static_slot(minimap, 'easyBagMap', q('_-Xl', 'com.company.assembleegameclient.map'))
+    static_slot(minimap, 'easyBagSeen', q('Object'))
+    static_slot(minimap, 'easyBagObjects', q('Object'))
+    # GameObject.dispose nulls texture_ when a bag leaves sight, so remembered bags keep their own copy.
+    static_slot(minimap, 'easyBagTextures', q('Object'))
+    object_id = f'getlocal 5\ngetproperty {q("objectId_")}'
+    distance = lambda axis: f'''getlocal 5
+    getproperty {q(axis)}
+    getlocal0
+    getproperty {q('map_')}
+    getproperty {q('player_')}
+    getproperty {q(axis)}
+    subtract
+    dup
+    multiply'''
     matrix = lambda axis, x, y: f'''getlocal0
     getproperty {private('_-6q', UI + ':_-ej#0')}
     getproperty {q(x)}
@@ -589,6 +607,31 @@ def transform(root):
     setlocal 8
     newarray 0
     setlocal 9
+    newobject 0
+    setlocal 10
+    newobject 0
+    setlocal 12
+    findpropstrict {q('getTimer', 'flash.utils')}
+    callproperty {q('getTimer', 'flash.utils')}, 0
+    setlocal 11
+    {memory('easyBagMap')}
+    getlocal0
+    getproperty {q('map_')}
+    ifstricteq same
+    getlex {q('_-ej', UI)}
+    getlocal0
+    getproperty {q('map_')}
+    setproperty {q('easyBagMap')}
+    getlex {q('_-ej', UI)}
+    newobject 0
+    setproperty {q('easyBagSeen')}
+    getlex {q('_-ej', UI)}
+    newobject 0
+    setproperty {q('easyBagObjects')}
+    getlex {q('_-ej', UI)}
+    newobject 0
+    setproperty {q('easyBagTextures')}
+    same:
     pushbyte 0
     setlocal3
     getlocal0
@@ -598,7 +641,7 @@ def transform(root):
     setlocal 4
     collect:
     hasnext2 4, 3
-    iffalse rank
+    iffalse recall
     getlocal 4
     getlocal3
     nextvalue
@@ -610,12 +653,90 @@ def transform(root):
     getlocal 5
     getproperty {q('objectType_')}
     callproperty {PUSH.replace('"push"', '"indexOf"')}, 1
-    getlocal2
+    pushbyte 0
     iflt collect
     getlocal 9
     getlocal 5
     callpropvoid {PUSH}, 1
+    getlocal 10
+    {object_id}
+    getlocal 5
+    setproperty {INDEX}
+    getlocal 12
+    {object_id}
+    getlocal 5
+    getproperty {q('texture_')}
+    setproperty {INDEX}
+    {memory('easyBagSeen')}
+    {object_id}
+    {memory('easyBagSeen')}
+    {object_id}
+    getproperty {INDEX}
+    dup
+    iftrue seen
+    pop
+    getlocal 11
+    seen:
+    setproperty {INDEX}
     jump collect
+    recall:
+    pushbyte 0
+    setlocal3
+    {memory('easyBagObjects')}
+    coerce_a
+    setlocal 4
+    remembered:
+    hasnext2 4, 3
+    iffalse store
+    getlocal 4
+    getlocal3
+    nextvalue
+    coerce {q('GameObject', OBJECTS)}
+    setlocal 5
+    getlocal0
+    getproperty {q('map_')}
+    getproperty {q('goDict_')}
+    {object_id}
+    getproperty {INDEX}
+    iftrue remembered
+    getlocal 11
+    {memory('easyBagSeen')}
+    {object_id}
+    getproperty {INDEX}
+    subtract
+    pushint 60000
+    ifgt remembered
+    {distance('x_')}
+    {distance('y_')}
+    add
+    pushshort 324
+    iflt remembered
+    getlocal 10
+    {object_id}
+    getlocal 5
+    setproperty {INDEX}
+    getlocal 12
+    {object_id}
+    {memory('easyBagTextures')}
+    {object_id}
+    getproperty {INDEX}
+    setproperty {INDEX}
+    getlocal 5
+    getlocal 12
+    {object_id}
+    getproperty {INDEX}
+    setproperty {q('texture_')}
+    getlocal 9
+    getlocal 5
+    callpropvoid {PUSH}, 1
+    jump remembered
+    store:
+    getlex {q('_-ej', UI)}
+    getlocal 10
+    setproperty {q('easyBagObjects')}
+    getlex {q('_-ej', UI)}
+    getlocal 12
+    setproperty {q('easyBagTextures')}
     rank:
     getlocal2
     pushbyte 5
@@ -682,7 +803,7 @@ def transform(root):
     inclocal_i 2
     jump rank
     done:
-    returnvoid''', locals_=10)
+    returnvoid''', locals_=13)
     # The player arrow (_-PT) is drawn after the entity dots, so bags go just before it and stay under the arrow.
     arrow = f'      getlocal0\n      getproperty         {private("_-PT", UI + ":_-ej#0")}\n      callpropvoid        {q("identity")}, 0\n'
     edit(minimap, method('draw'), arrow, instructions(f'getlocal0\ngetlocal 7\ncallpropvoid {q("easyBags")}, 1') + arrow)
