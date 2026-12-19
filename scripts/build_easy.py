@@ -116,7 +116,7 @@ def transform(root):
            + default('easyBarNumbers', 'pushtrue') + default('easyBarsSelf', 'pushfalse')
            + default('easyBarsPlayers', 'pushfalse') + default('easyBarsEnemies', 'pushfalse')
            + default('easyFrameRate', 'pushbyte 60') + default('easyBagSwap', 'pushtrue')
-           + default('easyRightCast', 'pushtrue'))
+           + default('easyRightCast', 'pushtrue') + default('easyMinimapBags', 'pushbyte 0'))
     edit(parameters, ' cinit\n', '"[/tutorial]: enter the tutorial\\n"',
          '"[/tutorial]: enter the tutorial\\n[/vault]: go to your vault\\n[/realm]: go to the most populated realm\\n"')
 
@@ -545,6 +545,147 @@ def transform(root):
     missing:
     pushnull
     returnvalue''', locals_=1, returns=player_type)
+    # Bag types by rarity (brown, purple, blue, cyan, white) as packaged by the server; one world scan, then rarer passes draw on top.
+    matrix = lambda axis, x, y: f'''getlocal0
+    getproperty {private('_-6q', UI + ':_-ej#0')}
+    getproperty {q(x)}
+    getlocal 5
+    getproperty {q('x_')}
+    multiply
+    getlocal0
+    getproperty {private('_-6q', UI + ':_-ej#0')}
+    getproperty {q(y)}
+    getlocal 5
+    getproperty {q('y_')}
+    multiply
+    add
+    getlocal0
+    getproperty {private('_-6q', UI + ':_-ej#0')}
+    getproperty {q('t' + axis)}
+    add'''
+    outside = lambda local, size: f'''getlex {q('Math')}
+    getlocal {local}
+    callproperty {q('abs')}, 1
+    getlocal0
+    getproperty {q(size)}
+    pushbyte 2
+    divide
+    pushbyte 4
+    subtract
+    ifgt loop'''
+    texture_scale = lambda side: f'pushbyte 8\ngetlocal 5\ngetproperty {q("texture_")}\ngetproperty {q(side)}\ndivide'
+    add_method(minimap, 'easyBags', [q('Graphics', 'flash.display')], f'''getlocal0
+    pushscope
+    {DATA}
+    getproperty {q('easyMinimapBags')}
+    convert_i
+    setlocal2
+    pushshort 1280
+    pushshort 1283
+    pushshort 1287
+    pushshort 1288
+    pushshort 1289
+    newarray 5
+    setlocal 8
+    newarray 0
+    setlocal 9
+    pushbyte 0
+    setlocal3
+    getlocal0
+    getproperty {q('map_')}
+    getproperty {q('goDict_')}
+    coerce_a
+    setlocal 4
+    collect:
+    hasnext2 4, 3
+    iffalse rank
+    getlocal 4
+    getlocal3
+    nextvalue
+    astype {q('GameObject', OBJECTS)}
+    setlocal 5
+    getlocal 5
+    iffalse collect
+    getlocal 8
+    getlocal 5
+    getproperty {q('objectType_')}
+    callproperty {PUSH.replace('"push"', '"indexOf"')}, 1
+    getlocal2
+    iflt collect
+    getlocal 9
+    getlocal 5
+    callpropvoid {PUSH}, 1
+    jump collect
+    rank:
+    getlocal2
+    pushbyte 5
+    ifge done
+    pushbyte 0
+    setlocal3
+    loop:
+    getlocal3
+    getlocal 9
+    getproperty {q('length')}
+    ifge next
+    getlocal 9
+    getlocal3
+    getproperty {INDEX}
+    coerce {q('GameObject', OBJECTS)}
+    setlocal 5
+    inclocal_i 3
+    getlocal 5
+    getproperty {q('objectType_')}
+    getlocal 8
+    getlocal2
+    getproperty {INDEX}
+    ifne loop
+    getlocal 5
+    getproperty {q('texture_')}
+    iffalse loop
+    {matrix('x', 'a', 'c')}
+    setlocal 6
+    {matrix('y', 'b', 'd')}
+    setlocal 7
+    {outside(6, 'w_')}
+    {outside(7, 'h_')}
+    getlocal1
+    getlocal 5
+    getproperty {q('texture_')}
+    findpropstrict {q('Matrix', 'flash.geom')}
+    {texture_scale('width')}
+    pushbyte 0
+    pushbyte 0
+    {texture_scale('height')}
+    getlocal 6
+    pushbyte 4
+    subtract
+    getlocal 7
+    pushbyte 4
+    subtract
+    constructprop {q('Matrix', 'flash.geom')}, 6
+    pushfalse
+    callpropvoid {q('beginBitmapFill')}, 3
+    getlocal1
+    getlocal 6
+    pushbyte 4
+    subtract
+    getlocal 7
+    pushbyte 4
+    subtract
+    pushbyte 8
+    pushbyte 8
+    callpropvoid {q('drawRect')}, 4
+    getlocal1
+    callpropvoid {q('endFill')}, 0
+    jump loop
+    next:
+    inclocal_i 2
+    jump rank
+    done:
+    returnvoid''', locals_=10)
+    # The player arrow (_-PT) is drawn after the entity dots, so bags go just before it and stay under the arrow.
+    arrow = f'      getlocal0\n      getproperty         {private("_-PT", UI + ":_-ej#0")}\n      callpropvoid        {q("identity")}, 0\n'
+    edit(minimap, method('draw'), arrow, instructions(f'getlocal0\ngetlocal 7\ncallpropvoid {q("easyBags")}, 1') + arrow)
     error = lambda text: f'''getlocal0
     getproperty {q('textBox_')}
     getlex {q('Parameters', PARAMETERS)}
@@ -740,8 +881,8 @@ def transform(root):
     bitand
     bitor'''))
 
-    # Eleven rows of 32px only clear the bottom buttons (y=520) at 36px spacing.
-    edit(options, method('_-yZ', lambda n: private(n, '_-0CP:Options#0')), 'pushbyte            44\n', 'pushbyte            36\n')
+    # Twelve rows of 32px only clear the bottom buttons (y=520) at 33px spacing.
+    edit(options, method('_-yZ', lambda n: private(n, '_-0CP:Options#0')), 'pushbyte            44\n', 'pushbyte            33\n')
     prefix(options, method('_-RE', lambda n: private(n, '_-0CP:Options#0')), choice('easyZoom', 'Zoom Out', 'How far the camera is zoomed out',
                                            ['100%', '150%', '200%', '250%', '300%'], [f'pushshort {v}\n' for v in [100, 150, 200, 250, 300]])
                    + choice('easyOthers', 'Other Players', 'Opacity of other players and their names',
@@ -767,7 +908,9 @@ def transform(root):
                    + choice('easyBagSwap', 'Bag Swap', 'Double-click a full-inventory bag item to swap it with your gear',
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                    + choice('easyRightCast', 'Right-Click Ability', 'Right-click the map to use your ability (Off keeps Mundane safe)',
-                            ['On', 'Off'], ['pushtrue\n', 'pushfalse\n']))
+                            ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
+                   + choice('easyMinimapBags', 'Minimap Bags', 'Lowest loot bag rarity shown on the minimap',
+                            ['Off', 'Brown+', 'Purple+', 'Blue+', 'Cyan+', 'White'], [f'pushbyte {v}\n' for v in [5, 0, 1, 2, 3, 4]]))
 
 
 def tags(movie):
