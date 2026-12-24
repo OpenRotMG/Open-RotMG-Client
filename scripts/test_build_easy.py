@@ -156,14 +156,20 @@ class EasyClientTest(unittest.TestCase):
             self.assertRegex(idle, r'"MOUSE_DOWN"\)\n +getlocal0\n +getproperty .*"onMouseMove"\)\n +callpropvoid .*"' + verb + r'"\), 2')
         shoot = player[player.index('"_-GY")\n   method'):]
         self.assertRegex(shoot[:shoot.index(' end ; trait')], r'code\n +getlocal0\n +getproperty .*"map_"\)\n +getproperty .*"gs_"\)\n +getproperty .*"_-0HR"\)\n +pushbyte +0\n +setproperty .*"_-78"\)')
-        self.assertIn('pushstring          "Right-Click Ability"', tab)
         self.assertIn('pushstring          "Minimap Bags"', tab)
+        controls_tab = options[options.index('"_-q9")\n   method'):]
+        controls_tab = controls_tab[:controls_tab.index(' end ; trait')]
+        # Input options sit after the native Controls rows, not on Graphics.
+        self.assertRegex(controls_tab, r'(?s)"Double Click for Gold".*"Right-Click Ability".*"Bag Swap".*"Fame Guard".*returnvoid')
+        for title in ['Right-Click Ability', 'Bag Swap', 'Fame Guard']:
+            self.assertNotIn(f'pushstring          "{title}"', tab)
         layout = options[options.index('"_-yZ")\n   method'):]
         spacing = int(re.search(r'pushbyte +(\d+)\n+ +multiply\n+ +pushbyte +122\n', layout)[1])
-        # Two columns of 32px controls from y=122 must not overlap and must end above the bottom buttons at y=520; the Fullscreen row exists only in AIR ("Desktop"), never in Ruffle or Flash Player.
-        controls = tab.count('"_-yZ"), 1') - ('pushstring          "Desktop"' in tab)
         self.assertGreaterEqual(spacing, 32)
-        self.assertLessEqual(122 + (controls - 1) // 2 * spacing + 32, 520)
+        # Two columns of 32px controls from y=122 must not overlap and must end above the bottom buttons at y=520; the Fullscreen row exists only in AIR ("Desktop"), never in Ruffle or Flash Player.
+        for page in [tab, controls_tab]:
+            controls = page.count('"_-yZ"), 1') - ('pushstring          "Desktop"' in page)
+            self.assertLessEqual(122 + (controls - 1) // 2 * spacing + 32, 520)
 
     @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
     def test_wasted_potions_are_refused_and_bag_swap_option_gates_full_inventory_swap(self):
@@ -208,7 +214,7 @@ class EasyClientTest(unittest.TestCase):
         self.assertRegex(thirsty, guard(2) + r'\n +iffalse +(L\d+)\n(?:.*\n)+? +pushstring +"Potion"\n +callproperty .*"hasOwnProperty"\), 1\n +iffalse +\1\n'
                          r'(?:.*\n){2} +getproperty .*"_-iA"\)\n(?:.*\n){4} +getproperty .*"player_"\)\n +ifne +\1\n +pushtrue\n +returnvalue\n\1:\n(?:.*\n)*? +pushfalse\n +returnvalue')
         self.assertRegex(files['parameters/Parameters.class.asasm'], r'pushstring +"easyFameGuard"\s+pushbyte +0\s')
-        tab = options[options.index('"_-RE")\n   method'):]
+        tab = options[options.index('"_-q9")\n   method'):]
         self.assertRegex(tab[:tab.index(' end ; trait')], r'pushstring +"Off"(?:.*\n)+? +pushstring +"Mundane"(?:.*\n)+? +pushstring +"Thirsty"(?:.*\n)+? +pushstring +"Both"'
                          r'(?:.*\n)+? +pushbyte +0\n+ +pushbyte +1\n+ +pushbyte +2\n+ +pushbyte +3\n+ +newarray +4\n+ +pushstring +"Fame Guard"')
 

@@ -1098,14 +1098,17 @@ def transform(root):
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                    + choice('easyFrameRate', 'Frame Rate', 'Frames per second (higher needs a faster PC)',
                             ['60', '120', '144', '240'], [f'pushshort {v}\n' for v in [60, 120, 144, 240]])
-                   + choice('easyBagSwap', 'Bag Swap', 'Double-click a full-inventory bag item to swap it with your gear',
-                            ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
-                   + choice('easyRightCast', 'Right-Click Ability', 'Right-click the map to use your ability (Off keeps Mundane safe)',
-                            ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                    + choice('easyMinimapBags', 'Minimap Bags', 'Lowest loot bag rarity shown on the minimap',
-                            ['Off', 'Brown+', 'Purple+', 'Blue+', 'Cyan+', 'White'], [f'pushbyte {v}\n' for v in [5, 0, 1, 2, 3, 4]])
-                   + choice('easyFameGuard', 'Fame Guard', 'Refuse abilities (Mundane) or potions from your inventory (Thirsty)',
-                            ['Off', 'Mundane', 'Thirsty', 'Both'], [f'pushbyte {v}\n' for v in [0, 1, 2, 3]]))
+                            ['Off', 'Brown+', 'Purple+', 'Blue+', 'Cyan+', 'White'], [f'pushbyte {v}\n' for v in [5, 0, 1, 2, 3, 4]]))
+    # Input options follow the native Controls rows (_-q9) instead of crowding Graphics.
+    end = '      returnvoid\n     end ; code'
+    edit(options, method('_-q9', lambda n: private(n, '_-0CP:Options#0')), end,
+         instructions(choice('easyRightCast', 'Right-Click Ability', 'Right-click the map to use your ability',
+                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
+                      + choice('easyBagSwap', 'Bag Swap', 'Double-click a full-inventory bag item to swap it with your gear',
+                               ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
+                      + choice('easyFameGuard', 'Fame Guard', 'Refuse abilities (Mundane) or potions from your inventory (Thirsty)',
+                               ['Off', 'Mundane', 'Thirsty', 'Both'], [f'pushbyte {v}\n' for v in [0, 1, 2, 3]])) + end)
 
 
 def tags(movie):
