@@ -116,7 +116,8 @@ def transform(root):
            + default('easyBarNumbers', 'pushtrue') + default('easyBarsSelf', 'pushfalse')
            + default('easyBarsPlayers', 'pushfalse') + default('easyBarsEnemies', 'pushfalse')
            + default('easyFrameRate', 'pushbyte 60') + default('easyBagSwap', 'pushtrue')
-           + default('easyRightCast', 'pushtrue') + default('easyMinimapBags', 'pushbyte 0'))
+           + default('easyRightCast', 'pushtrue') + default('easyMinimapBags', 'pushbyte 0')
+           + default('easyFameGuard', 'pushbyte 0'))
     edit(parameters, ' cinit\n', '"[/tutorial]: enter the tutorial\\n"',
          '"[/tutorial]: enter the tutorial\\n[/vault]: go to your vault\\n[/realm]: go to the most populated realm\\n"')
 
@@ -283,7 +284,43 @@ def transform(root):
 
     # attemptUse is the only consumable path (double-click, hotkeys, bags); Heal/Magic-only items are refused when nothing would be restored.
     error_sound = f'getlex {q("_-5T", "_-vf")}\npushstring "error"\ncallpropvoid {q("play")}, 1'
-    prefix(slot_, method('attemptUse'), f'getlocal0\ncallproperty {q("easyWasted")}, 0\niffalse easyUse\n{error_sound}\nreturnvoid\neasyUse:')
+    prefix(slot_, method('attemptUse'), f'getlocal0\ncallproperty {q("easyWasted")}, 0\niffalse easyUse\n{error_sound}\nreturnvoid\neasyUse:\n'
+           f'getlocal0\ncallproperty {q("easyThirsty")}, 0\niffalse easyDrink\n{error_sound}\nreturnvoid\neasyDrink:')
+    # Fame Guard bit 1 keeps Mundane and bit 2 keeps Thirsty. _-lY is the only ability path (key and mouse).
+    guard = lambda bit: f'{DATA}\ngetproperty {q("easyFameGuard")}\npushbyte {bit}\nbitand'
+    prefix(player, method('_-lY'), f'{guard(1)}\niffalse easyAbility\n{error_sound}\nreturnvoid\neasyAbility:')
+    # The server counts a potion against Thirsty only when it leaves the character's own inventory (_-iA is the inventory's owner).
+    add_method(slot_, 'easyThirsty', [], f'''getlocal0
+    pushscope
+    {guard(2)}
+    iffalse allowed
+    getlex {q('ObjectLibrary', OBJECTS)}
+    getproperty {q('_-QF')}
+    getlocal0
+    getproperty {q('objectType_')}
+    getproperty {INDEX}
+    coerce {q('XML')}
+    setlocal1
+    getlocal1
+    iffalse allowed
+    getlocal1
+    pushstring "Potion"
+    callproperty QName(Namespace("http://adobe.com/AS3/2006/builtin"), "hasOwnProperty"), 1
+    iffalse allowed
+    getlocal0
+    getproperty {q('_-e9')}
+    getproperty {q('_-iA')}
+    getlocal0
+    getproperty {q('_-e9')}
+    getproperty {q('gs_')}
+    getproperty {q('map_')}
+    getproperty {q('player_')}
+    ifne allowed
+    pushtrue
+    returnvalue
+    allowed:
+    pushfalse
+    returnvalue''', returns=q('Boolean'))
     condition = lambda bit: f'getlocal2\ngetproperty {q("_-9B")}\ngetlex {q("ConditionEffect", "com.company.assembleegameclient.util")}\ngetproperty {q(bit)}\nbitand\npushbyte 0\nifne loop'
     add_method(slot_, 'easyWasted', [], f'''getlocal0
     pushscope
@@ -1066,7 +1103,9 @@ def transform(root):
                    + choice('easyRightCast', 'Right-Click Ability', 'Right-click the map to use your ability (Off keeps Mundane safe)',
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                    + choice('easyMinimapBags', 'Minimap Bags', 'Lowest loot bag rarity shown on the minimap',
-                            ['Off', 'Brown+', 'Purple+', 'Blue+', 'Cyan+', 'White'], [f'pushbyte {v}\n' for v in [5, 0, 1, 2, 3, 4]]))
+                            ['Off', 'Brown+', 'Purple+', 'Blue+', 'Cyan+', 'White'], [f'pushbyte {v}\n' for v in [5, 0, 1, 2, 3, 4]])
+                   + choice('easyFameGuard', 'Fame Guard', 'Refuse abilities (Mundane) or potions from your inventory (Thirsty)',
+                            ['Off', 'Mundane', 'Thirsty', 'Both'], [f'pushbyte {v}\n' for v in [0, 1, 2, 3]]))
 
 
 def tags(movie):
