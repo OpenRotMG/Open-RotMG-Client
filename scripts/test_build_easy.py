@@ -156,6 +156,26 @@ class EasyClientTest(unittest.TestCase):
         self.assertIn('pushstring          "Flashing"', tab[:tab.index(' end ; trait')])
 
     @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
+    def test_enemy_damage_numbers_are_colored_by_the_hp_left_and_armor_piercing_stays_purple(self):
+        abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / 'game.abc').write_bytes(abc[abc.index(0, 4) + 1:])
+            subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
+            game = Path(directory) / 'game/com/company/assembleegameclient'
+            objects = (game / 'objects/GameObject.class.asasm').read_text()
+            parameters = (game / 'parameters/Parameters.class.asasm').read_text()
+            options = (Path(directory) / 'game/_-0CP/Options.class.asasm').read_text()
+
+        def method(text, name):
+            body = text[text.index(f'"{name}")\n   method'):]
+            return re.sub(r'\n\s*\n', '\n', body[:body.index(' end ; trait')])
+        self.assertRegex(method(objects, 'damage'), r'pushint +9437439\n +convert_u\n +jump +L\d+\nL\d+:\n +getlocal0\n +getlocal2\n +callproperty .*"easyDamageColor"\), 1\n +convert_u\n')
+        self.assertRegex(method(objects, 'easyDamageColor'), r'pushint +16711680\n +setlocal2\n(?:.*\n){2} +getproperty .*"easyDamageColor"\)\n +iffalse +(L\d+)\n(?:.*\n){2} +getproperty .*"isEnemy_"\)\n +iffalse +\1\n'
+                         r'(?:.*\n){3} +getproperty .*"_-aY"\)\n +getlocal1\n +subtract\n +callproperty .*"max"\), 2\n(?:.*\n)+? +getproperty .*"_-LT"\)\n +divide\n(?:.*\n)+\1:\n(?: +label\n)? +getlocal2\n +returnvalue')
+        self.assertRegex(parameters, r'pushstring +"easyDamageColor"\s+pushtrue')
+        self.assertIn('pushstring          "Damage Colours"', method(options, '_-RE'))
+
+    @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
     def test_frame_rate_option_sets_stage_frame_rate_each_game_frame_and_fits_options(self):
         abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
         with tempfile.TemporaryDirectory() as directory:
