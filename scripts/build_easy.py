@@ -485,6 +485,9 @@ def transform(root):
     done:
     returnvoid''', locals_=4)
     edit(objects, method('draw'), 'L470:\n      returnvoid', 'L470:\n' + instructions(f'getlocal0\ngetlocal1\ncallpropvoid {q("easyHealthBar")}, 1') + '      returnvoid')
+    # Objects drawn as 3D models (towers such as Dr Terrible's turrets) return before L470.
+    model = f'callpropvoid        {q("draw")}, 4\n'
+    edit(objects, method('draw'), model, model + instructions(f'getlocal0\ngetlocal1\ncallpropvoid {q("easyHealthBar")}, 1'))
 
     # Chat and minimap teleports take priority; only the map casts via the same Player method and coordinates as Space.
     edit(chat, method('_-x5', lambda n: private(n, UI + ':_-4D#0')),
