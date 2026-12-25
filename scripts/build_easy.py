@@ -270,9 +270,25 @@ def transform(root):
     edit(objects, method('draw'), texture, texture + instructions(f'getlocal0\ngetlocal 4\ncallproperty {q("easyFade")}, 1\ncoerce {q("BitmapData", "flash.display")}\nsetlocal 4'))
     name = f'getproperty         {q("_-Ug")}\n      setproperty         {q("bitmapData")}'
     edit(objects, method('_-oL'), name, f'getproperty         {q("_-Ug")}\n' + instructions(f'getlocal0\nswap\ncallproperty {q("easyFade")}, 1') + f'      setproperty         {q("bitmapData")}')
-    # A flash retints the sprite a little differently every frame, so each frame misses the texture caches; Off returns it untouched.
-    prefix(root / 'com/company/assembleegameclient/objects/_-Tf.class.asasm', method('apply'),
-           f'{DATA}\ngetproperty {q("easyFlash")}\niftrue easyFlash\ngetlocal1\nreturnvalue\neasyFlash:')
+    # A flash retints the sprite a little differently every frame, so each frame misses the texture caches; Off keeps only the bag and portal expiry warnings.
+    apply = f'callproperty        {q("apply")}, 2\n'
+    edit(objects, method('getTexture', lambda name: f'QName(ProtectedNamespace("_-iP"), "{name}")'), apply, instructions(f'''getlocal0
+    istype {q('Container', OBJECTS)}
+    iftrue easyFlash
+    getlocal0
+    istype {q('Portal', OBJECTS)}
+    iftrue easyFlash
+    {DATA}
+    getproperty {q('easyFlash')}
+    iftrue easyFlash
+    pop
+    coerce_a
+    swap
+    pop
+    jump easyUnflashed
+    easyFlash:
+    callproperty {q('apply')}, 2
+    easyUnflashed:'''))
     hidden = f'getlocal0\ncallproperty {q("easyAlpha")}, 0\npushbyte 0\nifgt visible\nreturnvoid\nvisible:'
     prefix(player, method('draw'), hidden)
     prefix(objects, method('drawShadow'), hidden)
