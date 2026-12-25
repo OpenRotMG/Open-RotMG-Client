@@ -117,7 +117,7 @@ def transform(root):
            + default('easyBarsPlayers', 'pushfalse') + default('easyBarsEnemies', 'pushfalse')
            + default('easyFrameRate', 'pushbyte 60') + default('easyBagSwap', 'pushtrue')
            + default('easyRightCast', 'pushtrue') + default('easyMinimapBags', 'pushbyte 0')
-           + default('easyFameGuard', 'pushbyte 0'))
+           + default('easyFameGuard', 'pushbyte 0') + default('easyFlash', 'pushtrue'))
     edit(parameters, ' cinit\n', '"[/tutorial]: enter the tutorial\\n"',
          '"[/tutorial]: enter the tutorial\\n[/vault]: go to your vault\\n[/realm]: go to the most populated realm\\n"')
 
@@ -269,6 +269,9 @@ def transform(root):
     edit(objects, method('draw'), texture, texture + instructions(f'getlocal0\ngetlocal 4\ncallproperty {q("easyFade")}, 1\ncoerce {q("BitmapData", "flash.display")}\nsetlocal 4'))
     name = f'getproperty         {q("_-Ug")}\n      setproperty         {q("bitmapData")}'
     edit(objects, method('_-oL'), name, f'getproperty         {q("_-Ug")}\n' + instructions(f'getlocal0\nswap\ncallproperty {q("easyFade")}, 1') + f'      setproperty         {q("bitmapData")}')
+    # A flash retints the sprite a little differently every frame, so each frame misses the texture caches; Off returns it untouched.
+    prefix(root / 'com/company/assembleegameclient/objects/_-Tf.class.asasm', method('apply'),
+           f'{DATA}\ngetproperty {q("easyFlash")}\niftrue easyFlash\ngetlocal1\nreturnvalue\neasyFlash:')
     hidden = f'getlocal0\ncallproperty {q("easyAlpha")}, 0\npushbyte 0\nifgt visible\nreturnvoid\nvisible:'
     prefix(player, method('draw'), hidden)
     prefix(objects, method('drawShadow'), hidden)
@@ -1092,6 +1095,8 @@ def transform(root):
                    + choice('easyParticles', 'Hit Particles', 'Hit and death particle bursts (Off is faster)',
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                    + choice('easyEffects', 'Effects', 'Ability and heal particles (Off is faster; AoE warnings stay)',
+                            ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
+                   + choice('easyFlash', 'Flashing', 'Colour flashes on enemies, such as before they explode (Off is faster)',
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                    + ''.join(choice(name, title, f'Health bar under {who}', ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                              for name, title, who in [('easyBarsSelf', 'My Health Bar', 'your character'),

@@ -139,6 +139,23 @@ class EasyClientTest(unittest.TestCase):
         self.assertIn('pushstring          "Effects"', options)
 
     @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
+    def test_flashing_option_returns_the_untinted_texture_when_off(self):
+        abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / 'game.abc').write_bytes(abc[abc.index(0, 4) + 1:])
+            subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
+            game = Path(directory) / 'game/com/company/assembleegameclient'
+            flash = (game / 'objects/_-Tf.class.asasm').read_text()
+            parameters = (game / 'parameters/Parameters.class.asasm').read_text()
+            options = (Path(directory) / 'game/_-0CP/Options.class.asasm').read_text()
+        apply = flash[flash.index('"apply")\n   method'):]
+        apply = re.sub(r'\n\s*\n', '\n', apply[apply.index('code\n'):apply.index(' end ; trait')])
+        self.assertRegex(apply, r'^code\n +getlex .*"Parameters"\)\n +getproperty .*"data_"\)\n +getproperty .*"easyFlash"\)\n +iftrue +(L\d+)\n +getlocal1\n +returnvalue\n\1:')
+        self.assertRegex(parameters, r'pushstring +"easyFlash"\s+pushtrue')
+        tab = options[options.index('"_-RE")\n   method'):]
+        self.assertIn('pushstring          "Flashing"', tab[:tab.index(' end ; trait')])
+
+    @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
     def test_frame_rate_option_sets_stage_frame_rate_each_game_frame_and_fits_options(self):
         abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
         with tempfile.TemporaryDirectory() as directory:
