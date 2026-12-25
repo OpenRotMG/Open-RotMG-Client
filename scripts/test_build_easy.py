@@ -110,7 +110,10 @@ class EasyClientTest(unittest.TestCase):
         self.assertRegex(hud_bar, r'"easyBarNumbers"\)\s+ifne +(L\d+)\s+returnvoid\s+\1:')
         self.assertRegex(hud_bar, r'"_-68"\)\s+getlocal0\s+getproperty .*"parent"\)\s+istype .*"_-TW"\)\s+getlocal0\s+getproperty .*"easyBarNumbers"\)\s+bitand\s+bitor')
         draw = objects[objects.index('"draw") flag OVERRIDE'):]
-        self.assertIn('"easyHealthBar"), 1', draw[:draw.index(' end ; trait')])
+        draw = re.sub(r'\n\s*\n', '\n', draw[:draw.index(' end ; trait')])
+        # Sprites reach the last return; 3D models (towers) return right after their own draw call.
+        self.assertRegex(draw, r'callpropvoid .*"easyHealthBar"\), 1\n +returnvoid\n +end ; code')
+        self.assertRegex(draw, r'callpropvoid .*"draw"\), 4\n +getlocal0\n +getlocal1\n +callpropvoid .*"easyHealthBar"\), 1\nL\d+:\n(?: +label\n)? +returnvoid')
         bar = objects[objects.index('trait method QName(PackageNamespace(""), "easyHealthBar")'):]
         # Invisible Size-0 helpers (e.g. Abyss LavaTrigger) carry HP but must not get bars.
         self.assertIn('"size_")', bar[:bar.index(' end ; trait')])
