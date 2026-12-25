@@ -117,7 +117,10 @@ def transform(root):
            + default('easyBarsPlayers', 'pushfalse') + default('easyBarsEnemies', 'pushfalse')
            + default('easyFrameRate', 'pushbyte 60') + default('easyBagSwap', 'pushtrue')
            + default('easyRightCast', 'pushtrue') + default('easyMinimapBags', 'pushbyte 0')
-           + default('easyFameGuard', 'pushbyte 0') + default('easyFlash', 'pushtrue')
+           # The first Fame Guard was one option: bit 1 kept Mundane and bit 2 kept Thirsty. Its players must not lose a guard.
+           + ''.join(default(name, f'{DATA}\ngetproperty {q("easyFameGuard")}\npushbyte {bit}\nbitand\nconvert_b')
+                     for name, bit in [('easyMundaneGuard', 1), ('easyThirstyGuard', 2)])
+           + default('easyTeleportGuard', 'pushfalse') + default('easyFlash', 'pushtrue')
            + default('easyDamageColor', 'pushtrue'))
     edit(parameters, ' cinit\n', '"[/tutorial]: enter the tutorial\\n"',
          '"[/tutorial]: enter the tutorial\\n[/vault]: go to your vault\\n[/realm]: go to the most populated realm\\n"')
@@ -306,13 +309,26 @@ def transform(root):
     error_sound = f'getlex {q("_-5T", "_-vf")}\npushstring "error"\ncallpropvoid {q("play")}, 1'
     prefix(slot_, method('attemptUse'), f'getlocal0\ncallproperty {q("easyWasted")}, 0\niffalse easyUse\n{error_sound}\nreturnvoid\neasyUse:\n'
            f'getlocal0\ncallproperty {q("easyThirsty")}, 0\niffalse easyDrink\n{error_sound}\nreturnvoid\neasyDrink:')
-    # Fame Guard bit 1 keeps Mundane and bit 2 keeps Thirsty. _-lY is the only ability path (key and mouse).
-    guard = lambda bit: f'{DATA}\ngetproperty {q("easyFameGuard")}\npushbyte {bit}\nbitand'
-    prefix(player, method('_-lY'), f'{guard(1)}\niffalse easyAbility\n{error_sound}\nreturnvoid\neasyAbility:')
+    guard = lambda name: f'{DATA}\ngetproperty {q(name)}'
+    # _-lY is the only ability path (key and mouse).
+    prefix(player, method('_-lY'), f'{guard("easyMundaneGuard")}\niffalse easyAbility\n{error_sound}\nreturnvoid\neasyAbility:')
+    # Every click teleports through teleportTo; a typed /teleport goes straight to the server as chat (_-Ck).
+    prefix(player, method('teleportTo'), f'{guard("easyTeleportGuard")}\niffalse easyTeleport\n{error_sound}\npushfalse\nreturnvalue\neasyTeleport:')
+    prefix(network, method('_-Ck'), f'''{guard("easyTeleportGuard")}
+    iffalse easyText
+    getlocal1
+    callproperty QName(Namespace("http://adobe.com/AS3/2006/builtin"), "toLowerCase"), 0
+    pushstring "^\\\\s*/teleport(\\\\s|$)"
+    callproperty QName(Namespace("http://adobe.com/AS3/2006/builtin"), "search"), 1
+    pushbyte 0
+    ifne easyText
+    {error_sound}
+    returnvoid
+    easyText:''')
     # The server counts a potion against Thirsty only when it leaves the character's own inventory (_-iA is the inventory's owner).
     add_method(slot_, 'easyThirsty', [], f'''getlocal0
     pushscope
-    {guard(2)}
+    {guard('easyThirstyGuard')}
     iffalse allowed
     getlex {q('ObjectLibrary', OBJECTS)}
     getproperty {q('_-QF')}
@@ -1184,8 +1200,10 @@ def transform(root):
                              ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                       + choice('easyBagSwap', 'Bag Swap', 'Double-click a full-inventory bag item to swap it with your gear',
                                ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
-                      + choice('easyFameGuard', 'Fame Guard', 'Refuse abilities (Mundane) or potions from your inventory (Thirsty)',
-                               ['Off', 'Mundane', 'Thirsty', 'Both'], [f'pushbyte {v}\n' for v in [0, 1, 2, 3]])) + end)
+                      + ''.join(choice(name, title, f'Refuse to {what}', ['On', 'Off'], ['pushtrue\n', 'pushfalse\n']) for name, title, what in [
+                          ('easyMundaneGuard', 'Mundane Guard', 'use abilities, to keep the Mundane fame bonus'),
+                          ('easyThirstyGuard', 'Thirsty Guard', 'drink potions from your inventory, to keep the Thirsty fame bonus'),
+                          ('easyTeleportGuard', 'Teleport Guard', 'teleport to players, to keep the Boots on the Ground fame bonus')])) + end)
 
 
 def tags(movie):
