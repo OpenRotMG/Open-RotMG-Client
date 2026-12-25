@@ -117,7 +117,8 @@ def transform(root):
            + default('easyBarsPlayers', 'pushfalse') + default('easyBarsEnemies', 'pushfalse')
            + default('easyFrameRate', 'pushbyte 60') + default('easyBagSwap', 'pushtrue')
            + default('easyRightCast', 'pushtrue') + default('easyMinimapBags', 'pushbyte 0')
-           + default('easyFameGuard', 'pushbyte 0') + default('easyFlash', 'pushtrue'))
+           + default('easyFameGuard', 'pushbyte 0') + default('easyFlash', 'pushtrue')
+           + default('easyDamageColor', 'pushtrue'))
     edit(parameters, ' cinit\n', '"[/tutorial]: enter the tutorial\\n"',
          '"[/tutorial]: enter the tutorial\\n[/vault]: go to your vault\\n[/realm]: go to the most populated realm\\n"')
 
@@ -491,6 +492,56 @@ def transform(root):
     # Objects drawn as 3D models (towers such as Dr Terrible's turrets) return before L470.
     model = f'callpropvoid        {q("draw")}, 4\n'
     edit(objects, method('draw'), model, model + instructions(f'getlocal0\ngetlocal1\ncallpropvoid {q("easyHealthBar")}, 1'))
+
+    # Fades green to yellow to red with the HP the hit leaves, which the server's next status has not reported yet; purple still marks ignored armor.
+    add_method(objects, 'easyDamageColor', [q('int')], f'''getlocal0
+    pushscope
+    pushint 16711680
+    setlocal2
+    {DATA}
+    getproperty {q('easyDamageColor')}
+    iffalse done
+    getlocal0
+    getproperty {q('props_')}
+    getproperty {q('isEnemy_')}
+    iffalse done
+    getlex {q('Math')}
+    pushbyte 0
+    getlocal0
+    getproperty {q('_-aY')}
+    getlocal1
+    subtract
+    callproperty {q('max')}, 2
+    pushbyte 100
+    multiply
+    getlocal0
+    getproperty {q('_-LT')}
+    divide
+    convert_i
+    setlocal3
+    getlocal3
+    pushbyte 50
+    ifgt healthy
+    getlocal2
+    getlocal3
+    pushshort {0x500}
+    multiply
+    add
+    returnvalue
+    healthy:
+    pushint {0xFF00}
+    pushbyte 100
+    getlocal3
+    subtract
+    pushint {0x50000}
+    multiply
+    add
+    returnvalue
+    done:
+    getlocal2
+    returnvalue''', locals_=4, returns=q('uint'))
+    red = 'L572:\n      pushint             16711680\n'
+    edit(objects, method('damage'), red, 'L572:\n' + instructions(f'getlocal0\ngetlocal2\ncallproperty {q("easyDamageColor")}, 1'))
 
     # Chat and minimap teleports take priority; only the map casts via the same Player method and coordinates as Space.
     edit(chat, method('_-x5', lambda n: private(n, UI + ':_-4D#0')),
@@ -1097,6 +1148,8 @@ def transform(root):
                    + choice('easyEffects', 'Effects', 'Ability and heal particles (Off is faster; AoE warnings stay)',
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                    + choice('easyFlash', 'Flashing', 'Colour flashes on enemies, such as before they explode (Off is faster)',
+                            ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
+                   + choice('easyDamageColor', 'Damage Colours', 'Damage numbers on enemies turn from green to red as their HP drops',
                             ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                    + ''.join(choice(name, title, f'Health bar under {who}', ['On', 'Off'], ['pushtrue\n', 'pushfalse\n'])
                              for name, title, who in [('easyBarsSelf', 'My Health Bar', 'your character'),
