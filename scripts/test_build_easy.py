@@ -200,7 +200,7 @@ class EasyClientTest(unittest.TestCase):
         controls_tab = options[options.index('"_-q9")\n   method'):]
         controls_tab = controls_tab[:controls_tab.index(' end ; trait')]
         # Input options sit after the native Controls rows, not on Graphics.
-        self.assertRegex(controls_tab, r'(?s)"Double Click for Gold".*"Right-Click Ability".*"Bag Swap".*"Fame Guard".*returnvoid')
+        self.assertRegex(controls_tab, r'(?s)"Double Click for Gold".*"Right-Click Ability".*"Bag Swap".*"Mundane Guard".*"Thirsty Guard".*"Teleport Guard".*returnvoid')
         for title in ['Right-Click Ability', 'Bag Swap', 'Fame Guard']:
             self.assertNotIn(f'pushstring          "{title}"', tab)
         layout = options[options.index('"_-yZ")\n   method'):]
@@ -234,29 +234,36 @@ class EasyClientTest(unittest.TestCase):
         self.assertIn('pushstring          "Bag Swap"', options)
 
     @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
-    def test_fame_guard_refuses_abilities_and_own_inventory_potions_by_bit(self):
+    def test_fame_guards_refuse_abilities_own_inventory_potions_and_teleports(self):
         abc = [data for tag, _, data in easy.tags(easy_movie()) if tag == 82][1]
         with tempfile.TemporaryDirectory() as directory:
             (Path(directory) / 'game.abc').write_bytes(abc[abc.index(0, 4) + 1:])
             subprocess.run([str(Path(os.environ['RABCDASM']).resolve() / 'rabcdasm'), str(Path(directory) / 'game.abc')], check=True)
             files = {name: (Path(directory) / 'game/com/company/assembleegameclient' / name).read_text()
-                     for name in ['ui/_-E6.class.asasm', 'objects/Player.class.asasm', 'parameters/Parameters.class.asasm']}
+                     for name in ['ui/_-E6.class.asasm', 'objects/Player.class.asasm', 'net/_-1f.class.asasm', 'parameters/Parameters.class.asasm']}
             options = (Path(directory) / 'game/_-0CP/Options.class.asasm').read_text()
 
         def method(file, name):
             body = files[file][files[file].index(f'"{name}")\n   method'):]
             return re.sub(r'\n\s*\n', '\n', body[:body.index(' end ; trait')])
-        refuse = r'\n +iffalse +(L\d+)\n +getlex .*"_-5T"\)\n +pushstring +"error"\n +callpropvoid .*"play"\), 1\n +returnvoid\n\1:'
-        guard = lambda bit: r'"data_"\)\n +getproperty .*"easyFameGuard"\)\n +pushbyte +' + str(bit) + r'\n +bitand'
-        self.assertRegex(method('objects/Player.class.asasm', '_-lY'), r'code\n +getlex .*"Parameters"\)\n +getproperty .*' + guard(1) + refuse)
+        sound = r'\n +getlex .*"_-5T"\)\n +pushstring +"error"\n +callpropvoid .*"play"\), 1\n'
+        refuse = r'\n +iffalse +(L\d+)' + sound + r' +returnvoid\n\1:'
+        guard = lambda name: r'"data_"\)\n +getproperty .*"' + name + r'"\)'
+        self.assertRegex(method('objects/Player.class.asasm', '_-lY'), r'code\n +getlex .*"Parameters"\)\n +getproperty .*' + guard('easyMundaneGuard') + refuse)
+        self.assertRegex(method('objects/Player.class.asasm', 'teleportTo'), r'code\n.*\n +getproperty .*' + guard('easyTeleportGuard') + r'\n +iffalse +(L\d+)' + sound + r' +pushfalse\n +returnvalue\n\1:')
+        self.assertRegex(method('net/_-1f.class.asasm', '_-Ck'), r'code\n.*\n +getproperty .*' + guard('easyTeleportGuard') + r'\n +iffalse +(L\d+)\n +getlocal1\n +callproperty .*"toLowerCase"\), 0\n +pushstring +"\^.*/teleport.*"\n +callproperty .*"search"\), 1\n +pushbyte +0\n +ifne +\1' + sound + r' +returnvoid\n\1:')
         self.assertRegex(method('ui/_-E6.class.asasm', 'attemptUse'), r'"easyWasted"\), 0\n(?:.*\n){5}L\d+:\n +label\n +getlocal0\n +callproperty .*"easyThirsty"\), 0' + refuse)
         thirsty = method('ui/_-E6.class.asasm', 'easyThirsty')
-        self.assertRegex(thirsty, guard(2) + r'\n +iffalse +(L\d+)\n(?:.*\n)+? +pushstring +"Potion"\n +callproperty .*"hasOwnProperty"\), 1\n +iffalse +\1\n'
+        self.assertRegex(thirsty, guard('easyThirstyGuard') + r'\n +iffalse +(L\d+)\n(?:.*\n)+? +pushstring +"Potion"\n +callproperty .*"hasOwnProperty"\), 1\n +iffalse +\1\n'
                          r'(?:.*\n){2} +getproperty .*"_-iA"\)\n(?:.*\n){4} +getproperty .*"player_"\)\n +ifne +\1\n +pushtrue\n +returnvalue\n\1:\n(?:.*\n)*? +pushfalse\n +returnvalue')
-        self.assertRegex(files['parameters/Parameters.class.asasm'], r'pushstring +"easyFameGuard"\s+pushbyte +0\s')
+        defaults = re.sub(r'\n\s*\n', '\n', files['parameters/Parameters.class.asasm'])
+        for name, bit in [('easyMundaneGuard', 1), ('easyThirstyGuard', 2)]:
+            self.assertRegex(defaults, rf'pushstring +"{name}"\n.*\n +getproperty .*"data_"\)\n +getproperty .*"easyFameGuard"\)\n +pushbyte +{bit}\n +bitand\n +convert_b\n')
+        self.assertRegex(defaults, r'pushstring +"easyTeleportGuard"\n +pushfalse\n')
         tab = options[options.index('"_-q9")\n   method'):]
-        self.assertRegex(tab[:tab.index(' end ; trait')], r'pushstring +"Off"(?:.*\n)+? +pushstring +"Mundane"(?:.*\n)+? +pushstring +"Thirsty"(?:.*\n)+? +pushstring +"Both"'
-                         r'(?:.*\n)+? +pushbyte +0\n+ +pushbyte +1\n+ +pushbyte +2\n+ +pushbyte +3\n+ +newarray +4\n+ +pushstring +"Fame Guard"')
+        tab = tab[:tab.index(' end ; trait')]
+        for title in ['Mundane Guard', 'Thirsty Guard', 'Teleport Guard']:
+            self.assertEqual(tab.count(f'pushstring          "{title}"'), 1)
 
     @unittest.skipUnless(os.environ.get('RABCDASM'), 'Set RABCDASM for native assembly tests')
     def test_minimap_draws_bags_by_rarity_under_the_player_arrow(self):
